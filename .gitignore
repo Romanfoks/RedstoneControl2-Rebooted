@@ -1,6 +1,6 @@
 # eclipse
-bin
-*.launch
+/bin/
+.project
 .settings
 .metadata
 .project
@@ -13,8 +13,9 @@ out
 .idea
 
 # gradle
-build
-.gradle
+/build/
+/.gradle/
+/run/
 
 # other
 eclipse

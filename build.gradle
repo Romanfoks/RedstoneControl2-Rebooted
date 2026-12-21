@@ -12,9 +12,9 @@ apply plugin: 'net.minecraftforge.gradle'
 apply plugin: 'eclipse'
 apply plugin: 'maven-publish'
 
-version = "${mc_version}-${mod_version}"
-group = "com.cd4017be.rs_ctr" // http://maven.apache.org/guides/mini/guide-naming-conventions.html
-archivesBaseName = "redstonecontrol2"
+version = "${mc_version}-${lib_version}"
+group = "com.cd4017be.lib" // http://maven.apache.org/guides/mini/guide-naming-conventions.html
+archivesBaseName = "cd4017be_lib"
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(8) // Mojang ships Java 8 to end users, so your mod should target Java 8.
 compileJava.options.encoding = 'UTF-8'
@@ -22,8 +22,8 @@ compileJava.options.encoding = 'UTF-8'
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
 sourceSets {
 	main {
-		java { srcDirs = ["$projectDir/src/main/java"] }
-		resources { srcDirs = ["$projectDir/src/main/resources"] }
+		java { srcDirs = ["$projectDir/src/java"] }
+		resources { srcDirs = ["$projectDir/src/resources"] }
 	}
 }
 
@@ -42,7 +42,7 @@ minecraft {
 	mappings channel: 'official', version: "${mc_version}"
 	// makeObfSourceJar = false // an Srg named sources jar is made by default. uncomment this to disable.
 	
-	accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+	accessTransformer = file('src/resources/META-INF/accesstransformer.cfg')
 
 	// Default run configurations.
 	// These can be tweaked, removed, or duplicated as needed.
@@ -62,12 +62,8 @@ minecraft {
 			// Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
 			property 'forge.logging.console.level', 'debug'
 
-			// Mixin fix for Patchouli
-			property 'mixin.env.remapRefMap', 'true'
-			property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-
 			mods {
-				rs_ctr {
+				cd4017be_lib {
 					source sourceSets.main
 				}
 			}
@@ -89,7 +85,7 @@ minecraft {
 			property 'forge.logging.console.level', 'debug'
 
 			mods {
-				rs_ctr {
+				cd4017be_lib {
 					source sourceSets.main
 				}
 			}
@@ -111,10 +107,10 @@ minecraft {
 			property 'forge.logging.console.level', 'debug'
 
 			// Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
-			args '--mod', 'rs_ctr', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/resources/')
+			args '--mod', 'cd4017be_lib', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/resources/')
 
 			mods {
-				rs_ctr {
+				cd4017be_lib {
 					source sourceSets.main
 				}
 			}
@@ -136,16 +132,6 @@ repositories {
 		name = "ModMaven"
 		url = "https://modmaven.k-4u.nl"
 	}
-	maven { url 'https://maven.blamejared.com' }
-	maven {
-		// CD4017BE_lib releases
-		name = "GitHub"
-		url = "https://maven.pkg.github.com/cd4017be/cd4017be_lib"
-		credentials {
-			username = project.findProperty("gpr.user") ?: System.getenv("USERNAME")
-			password = project.findProperty("gpr.key") ?: System.getenv("PASSWORD")
-		}
-	}
 }
 
 dependencies {
@@ -158,11 +144,7 @@ dependencies {
 	compileOnly fg.deobf("mezz.jei:jei-${jei_version}:api")
 	// at runtime, use the full JEI jar
 	runtimeOnly fg.deobf("mezz.jei:jei-${jei_version}")
-	// Patchouli
-	compileOnly fg.deobf("vazkii.patchouli:Patchouli:${patchouli_version}:api")
-	runtimeOnly fg.deobf("vazkii.patchouli:Patchouli:${patchouli_version}")
-	// CD4017BE_lib: using deobf version here because source code attachment isn't working with fg.deobf()
-	implementation "com.cd4017be.lib:cd4017be_lib:${mc_version}-${lib_version}:deobf"
+	
 }
 
 task deobfJar(type: Jar) {
@@ -170,11 +152,17 @@ task deobfJar(type: Jar) {
 	classifier = 'deobf'
 }
 
-tasks.build.dependsOn('deobfJar')
+task sourcesJar(type: Jar) {
+	from sourceSets.main.java
+	classifier = 'sources'
+}
+
+tasks.build.dependsOn('sourcesJar', 'deobfJar')
 tasks.publish.dependsOn('build')
 
 artifacts {
 	archives deobfJar
+	archives sourcesJar
 	archives jar
 }
 
@@ -182,11 +170,11 @@ artifacts {
 jar {
 	manifest {
 		attributes([
-			"Specification-Title": "redstonecontrol2",
+			"Specification-Title": "cd4017be_lib",
 			"Specification-Vendor": "cd4017be",
-			"Specification-Version": "${mod_version}",
+			"Specification-Version": "${lib_version}",
 			"Implementation-Title": project.name,
-			"Implementation-Version": "${mod_version}",
+			"Implementation-Version": "${lib_version}",
 			"Implementation-Vendor" :"cd4017be",
 			"Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
 		])
@@ -205,12 +193,13 @@ publishing {
 			artifactId archivesBaseName
 			artifact jar
 			artifact deobfJar
+			artifact sourcesJar
 		}
 	}
 	repositories {
 		maven {
 			name = "GitHubPackages"
-			url = uri("https://maven.pkg.github.com/cd4017be/redstonecontrol2")
+			url = uri("https://maven.pkg.github.com/cd4017be/cd4017be_lib")
 			credentials {
 				username = project.findProperty("gpr.user") ?: System.getenv("USERNAME")
 				password = project.findProperty("gpr.key") ?: System.getenv("PASSWORD")

@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		"# #",
+		"-C-",
+		"# #"
+	],
+	"key": {
+		"#": { "item": "cd4017be_lib:microblock" },
+		"-": { "item": "rs_ctr2:data_cable" },
+		"C": { "item": "minecraft:clock" }
+	},
+	"result": {
+		"item": "rs_ctr2:clock",
+		"count": 4
+	}
+}

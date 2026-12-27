@@ -1,0 +1,10 @@
+{
+	"parent": "rs_ctr2:part/gate",
+	"textures": {
+		"portR": "rs_ctr2:block/part/power_io",
+		"portL": "cd4017be_lib:block/part/power_p",
+		"portU": "rs_ctr2:block/part/power_acc",
+		"portD": "rs_ctr2:block/part/power_acc",
+		"main": "rs_ctr2:block/part/power_acc"
+	}
+}

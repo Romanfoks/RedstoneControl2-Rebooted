@@ -1,0 +1,159 @@
+package cd4017be.rs_ctr2.tileentity;
+
+import static cd4017be.lib.network.Sync.Type.Enum;
+import static cd4017be.lib.part.OrientedPart.port;
+import static cd4017be.lib.tick.GateUpdater.GATE_UPDATER;
+import static cd4017be.rs_ctr2.Content.ACCESS_PIPE;
+import static cd4017be.rs_ctr2.Content.access_pipe;
+import static cd4017be.rs_ctr2.block.AccessPipe.BACK;
+import static net.minecraft.core.Direction.NORTH;
+
+import java.util.function.*;
+
+import org.apache.commons.lang3.tuple.ImmutablePair;
+
+import cd4017be.api.grid.ExtGridPorts;
+import cd4017be.api.grid.port.*;
+import cd4017be.lib.network.Sync;
+import cd4017be.lib.tick.GateUpdater;
+import cd4017be.lib.tick.IGate;
+import cd4017be.lib.util.Orientation;
+import cd4017be.rs_ctr2.api.IProbeInfo;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
+
+
+/**
+ * @author CD4017BE */
+public class PipeController extends Machine
+implements IInventoryAccess, IBlockSupplier, ISignalReceiver, IGate, IProbeInfo {
+
+	public static int MAX_LEN = 256;
+
+	ImmutablePair<BlockPos, ServerLevel> block;
+	@Sync public BlockPos end;
+	@Sync public int len, dir;
+	@Sync(type = Enum) public Direction back = Direction.DOWN;
+	@Sync public boolean update;
+	private int tick;
+
+	public PipeController(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	@Override
+	protected void init(ExtGridPorts ports, Orientation o) {
+		ports.createPort(port(o, 0x05, NORTH, ISignalReceiver.TYPE_ID), false, true);
+		ports.createPort(port(o, 0x06, NORTH, IInventoryAccess.TYPE_ID), false, true);
+		ports.createPort(port(o, 0x09, NORTH, IBlockSupplier.TYPE_ID), false, true);
+		ports.createPort(port(o, 0x0a, NORTH, IBlockSupplier.TYPE_ID), false, true);
+	}
+
+	@Override
+	public Object getHandler(int port) {
+		return this;
+	}
+
+	@Override
+	public void setHandler(int port, Object handler) {}
+
+	@Override
+	public void getContent(ObjIntConsumer<ItemStack> inspector, int rec) {
+		inspector.accept(new ItemStack(access_pipe, len), MAX_LEN);
+	}
+
+	@Override
+	public int transfer(
+		int amount, Predicate<ItemStack> filter, ToIntFunction<ItemStack> target, int rec
+	) {
+		ItemStack stack = new ItemStack(access_pipe);
+		if (!filter.test(stack)) return 0;
+		BlockPos pos = end;
+		BlockState state = level.getBlockState(pos);
+		if (state.getBlock() != ACCESS_PIPE) {
+			len = 0;
+			if (!pos.equals(worldPosition)) {
+				pos = worldPosition;
+				block = null;
+			}
+			return 0;
+		}
+		if (target.applyAsInt(stack) == 0) return 0;
+		level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+		updateBlock(pos.relative(state.getValue(BACK)));
+		len--;
+		return 1;
+	}
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public int insert(ItemStack stack, int rec) {
+		if (len >= MAX_LEN || stack.getItem() != access_pipe) return 0;
+		if (!ACCESS_PIPE.validSource(level.getBlockState(end))) {
+			updateBlock(worldPosition);
+			len = 0;
+		}
+		BlockPos pos = end.relative(back, -1);
+		BlockState state = level.getBlockState(pos);
+		BlockState place = ACCESS_PIPE.defaultBlockState().setValue(BACK, back);
+		if (state == place) {
+			updateBlock(pos);
+			len++;
+			return 0;
+		}
+		if (!state.isAir() && !state.getFluidState().isEmpty()) return 0;
+		if (!level.setBlockAndUpdate(pos, place)) return 0;
+		updateBlock(pos);
+		len++;
+		return 1;
+	}
+
+	private void updateBlock(BlockPos pos) {
+		end = pos;
+		block = null;
+		tick = -1;
+	}
+
+	@Override
+	public ImmutablePair<BlockPos, ServerLevel> getBlock(int rec) {
+		if (tick != GateUpdater.TICK) {
+			tick = GateUpdater.TICK;
+			if (!level.isLoaded(end) || !ACCESS_PIPE.validSource(level.getBlockState(end))) block = null;
+			else if (block == null) block = ImmutablePair.of(end.relative(back, -1), (ServerLevel)level);
+		}
+		return block;
+	}
+
+	@Override
+	public void updateInput(int value, int rec) {
+		if (dir == (dir = value & 7) || update) return;
+		update = true;
+		GATE_UPDATER.add(this);
+	}
+
+	@Override
+	public boolean evaluate() {
+		update = false;
+		if (unloaded) return false;
+		back = orientation().apply(Direction.from3DDataValue(dir));
+		updateBlock(end);
+		return true;
+	}
+
+	@Override
+	public Object[] stateInfo() {
+		return new Object[] {
+			"state.rs_ctr2.pipe_controller",
+			dir, len, IBlockSupplier.toString(this)
+		};
+	}
+
+
+
+}

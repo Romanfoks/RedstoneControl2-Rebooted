@@ -1,0 +1,10 @@
+{
+	"parent": "rs_ctr2:part/gate",
+	"textures": {
+		"portR": "rs_ctr2:block/part/fluid_io",
+		"portL": "cd4017be_lib:block/part/fluid_p",
+		"portU": "rs_ctr2:block/part/fluid_acc",
+		"portD": "rs_ctr2:block/part/fluid_acc",
+		"main": "rs_ctr2:block/part/fluid_acc"
+	}
+}

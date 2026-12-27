@@ -1,0 +1,34 @@
+{
+	"display": {
+		"background": "rs_ctr2:textures/gui/advancements/background.png",
+		"icon": { "item": "minecraft:redstone" },
+		"title": { "translate": "advancements.rs_ctr2.root" },
+		"description": { "translate": "advancements.rs_ctr2.root.desc" },
+		"frame": "task",
+		"show_toast": true,
+		"announce_to_chat": false,
+		"hidden": false
+	},
+	"criteria": {
+		"use_redstone": {
+			"trigger": "minecraft:placed_block",
+			"conditions": {
+				"item": { "tag": "rs_ctr2:redstone_logic_blocks" }
+			}
+		},
+		"has_cable": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [
+				{ "tag": "rs_ctr2:cable" }
+			]}
+		}
+	},
+	"requirements": [[
+		"use_redstone",
+		"has_cable"
+	]],
+	"rewards": {
+		"recipes": [ "cd4017be_lib:assembler", "rs_ctr2:manual" ],
+		"loot": [ "rs_ctr2:give_manual" ]
+	}
+}

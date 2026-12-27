@@ -1,0 +1,10 @@
+{
+	"parent": "rs_ctr2:part/gate",
+	"textures": {
+		"portR": "cd4017be_lib:block/part/data_in",
+		"portL": "cd4017be_lib:block/part/data_out",
+		"portU": "cd4017be_lib:block/part/data_out",
+		"portD": "cd4017be_lib:block/part/data_out",
+		"main": "cd4017be_lib:block/part/data_out"
+	}
+}

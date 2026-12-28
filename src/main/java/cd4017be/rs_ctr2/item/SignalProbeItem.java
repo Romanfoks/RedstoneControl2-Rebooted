@@ -76,6 +76,13 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		CompoundTag old = cd4017be.lib.util.ItemFluidUtil.createTag(stack);
 		CompoundTag nbt = old.copy();
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));
+		if (!pos.closerThan(entity.blockPosition(), 8)) {
+			nbt.remove("ports");
+			nbt.remove("info");
+			if (!nbt.equals(old))
+				cd4017be.lib.util.ItemFluidUtil.setTag(stack, nbt);
+			return;
+		}
 		// Always re-read current part state so NBT stays in sync with world.
 		// No distance check — the probe visual now always reads from world
 		// (drawDisplay), but keeping NBT updated is good for other consumers.

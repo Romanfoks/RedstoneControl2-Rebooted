@@ -87,8 +87,6 @@ public class SignalProbeRenderer extends BlockEntityWithoutLevelRenderer {
 		Printer p = new Printer(vb, mat, 0xf0).color(0xffffff00);
 		mat.popPose();
 		CompoundTag nbt = cd4017be.lib.util.ItemFluidUtil.createTag(stack);
-		if (mc.level != null && nbt.contains("bp"))
-			SignalProbeItem.packInfo(nbt, mc.level);
 		drawDisplay(nbt, p, mat, vb, 0xf0, overlay);
 	}
 

@@ -2,6 +2,7 @@ package cd4017be.rs_ctr2.part;
 
 import static cd4017be.rs_ctr2.Content.gyro;
 
+import cd4017be.api.grid.port.ISignalReceiver;
 import cd4017be.lib.network.Sync;
 import cd4017be.lib.part.OrientedPart;
 import cd4017be.lib.util.Orientation;
@@ -12,22 +13,26 @@ import net.neoforged.fml.ModList;
 
 /**
  * Gyroscope microblock: reads its own orientation as tilt angles (pitch, roll, yaw).
- * Does not stabilize anything - just reports the current angle.
+ * Each angle is output on a different side: pitch on NORTH, roll on EAST, yaw on SOUTH
+ * (relative to the microblock orientation). Does not stabilize anything - just reports angles.
  * Sable integration is guarded by {@code ModList.get().isLoaded("sable")};
  * collision integration is deferred.
  * @author CD4017BE */
-public class Gyro extends OrientedPart implements IProbeInfo {
+public class Gyro extends OrientedPart implements ISignalReceiver, IProbeInfo {
 
 	@Sync public int pitch, roll, yaw;
 
 	public Gyro() {
-		super(0);
+		super(3);
 	}
 
 	@Override
 	public void set(int pos, Orientation orient) {
 		super.set(pos, orient);
 		setBounds(pos, pos);
+		setPort(0, pos, Direction.NORTH, ISignalReceiver.TYPE_ID);
+		setPort(1, pos, Direction.EAST, ISignalReceiver.TYPE_ID);
+		setPort(2, pos, Direction.SOUTH, ISignalReceiver.TYPE_ID);
 		updateAngles();
 	}
 
@@ -88,17 +93,31 @@ public class Gyro extends OrientedPart implements IProbeInfo {
 	}
 
 	@Override
-	public boolean isMaster(int port) {
-		return false;
+	public boolean isMaster(int channel) {
+		return true;
 	}
 
 	@Override
 	public Object getHandler(int port) {
-		return null;
+		return this;
 	}
 
 	@Override
 	public void setHandler(int port, Object handler) {}
+
+	@Override
+	public void updateInput(int value, int rec) {}
+
+	@Override
+	public int analogOutput(Direction side) {
+		Direction local = orient.inv().apply(side);
+		switch(local) {
+		case NORTH: return pitch;
+		case EAST: return roll;
+		case SOUTH: return yaw;
+		default: return 0;
+		}
+	}
 
 	@Override
 	public Object[] stateInfo() {

@@ -296,6 +296,14 @@ public class Cable extends GridPart implements IWire {
 		super.rotate(steps);
 	}
 
+	/**Bend: rotate only port directions, voxel positions stay unchanged. */
+	@Override
+	public void bend(int steps) {
+		if ((steps & 3) == 0) return;
+		int o = GridPart.rotOrientation(steps, Direction.UP);
+		GridPart.rotate(ports, o);
+	}
+
 	@Override
 	public boolean canMove(Direction d, int n) {
 		long m = mask(d.ordinal(), n), b0 = bounds & m, b1 = bounds & ~m;

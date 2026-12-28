@@ -57,10 +57,18 @@ public class ScrewdriverItem extends DocumentedItem implements IGridItem {
 		if (player.level().isClientSide) return InteractionResult.CONSUME;
 
 		int steps = player.isShiftKeyDown() ? 3 : 1;
-		net.minecraft.core.Direction axis = hit.getDirection();
-		boolean done = grid instanceof Grid g
-			? g.rotatePart(part, steps, axis)
-			: genericRotate(grid, part, steps, axis);
+		boolean bend = player.isSprinting();
+		boolean done;
+		if (bend) {
+			// sprinting + screwdriver: bend the part in place (horizontal rotate around own center),
+			// voxel(s) stay where they are, only port directions change
+			done = grid instanceof Grid g ? g.rotatePartInPlace(part, steps) : false;
+		} else {
+			net.minecraft.core.Direction axis = hit.getDirection();
+			done = grid instanceof Grid g
+				? g.rotatePart(part, steps, axis)
+				: genericRotate(grid, part, steps, axis);
+		}
 		if (!done) return InteractionResult.FAIL;
 		player.level().playSound(null, hit.getBlockPos(), SoundEvents.LEVER_CLICK,
 			SoundSource.BLOCKS, 0.4F, 1.2F);

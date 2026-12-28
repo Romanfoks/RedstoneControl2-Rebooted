@@ -296,28 +296,13 @@ public class Cable extends GridPart implements IWire {
 		super.rotate(steps);
 	}
 
-	/**Bend: rotate only port directions horizontally around Y, voxel positions stay unchanged. */
+	/**Bend: rotate the whole cable horizontally around its own center,
+	 * keeping it inside the grid block. Voxels and ports move together,
+	 * so the cable stays visible. Only one cable rotates. */
 	@Override
 	public void bend(int steps) {
 		if ((steps & 3) == 0) return;
-		int s = steps & 3;
-		for (int i = 0; i < ports.length; i++) {
-			int p = ports[i];
-			int type = p & 0xf000;
-			int posPart = p & 0x0fff;
-			// posPart layout: bits 0-2 = x+1, bits 4-6 = y+1, bits 8-10 = z+1
-			int dx = (posPart & 7) - 1;
-			int dy = ((posPart >> 4) & 7) - 1;
-			int dz = ((posPart >> 8) & 7) - 1;
-			// Rotate (dx, dz) around Y by s*90° clockwise
-			for (int k = 0; k < s; k++) {
-				int ndx = -dz;
-				int ndz = dx;
-				dx = ndx; dz = ndz;
-			}
-			int npos = ((dx + 1) & 7) | (((dy + 1) & 7) << 4) | (((dz + 1) & 7) << 8);
-			ports[i] = (short)(type | npos);
-		}
+		rotateInPlace(steps, net.minecraft.core.Direction.UP);
 	}
 
 	@Override

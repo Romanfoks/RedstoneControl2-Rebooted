@@ -1,4 +1,6 @@
 {
+  "key.category.rs_ctr2": "Redstone Control 2",
+  "key.rs_ctr2.bend_key": "Wire bend mode",
   "itemGroup.rs_ctr2": "Redstone Control 2",
   "rs_ctr2.subtitle.switch_flip": "Switch flipped",
   "rs_ctr2.subtitle.button_press": "Button pressed",
@@ -202,7 +204,7 @@
   "item.rs_ctr2.probe": "Gate Probe",
   "item.rs_ctr2.probe.tip": "Provides information about signal states of circuit components.",
   "item.rs_ctr2.screwdriver": "Screwdriver",
-  "item.rs_ctr2.screwdriver.tip": "Right-click a microblock to rotate it 90° clockwise.\nSneak + right-click rotates counter-clockwise.",
+  "item.rs_ctr2.screwdriver.tip": "Right-click a microblock to rotate it 90° clockwise.\nSneak + right-click rotates counter-clockwise.\nAlt + right-click bends wire in place (only port directions change).",
   "state.rs_ctr2.transformer": "§a0: §c%sd §7RF/t Flow\n§91: §c%sd §7RF/t Limit\n§a2: §7out §e%ss/%sd RF\n§a3: §7into §e%ss/%ss RF",
   "state.rs_ctr2.fluid_mover": "§90: §c0x%s08X§7 Clock\n§91: §c%sd§7 mB Limit\n§a2: §c%sd§7 mB Moved\n§a3: §e%sd RF§7 available energy\n§a4: §bcan pull fluid: %ss\n§a5: §bcan push fluid: %ss",
   "state.rs_ctr2.item_mover": "§90: §c0x%s08X§7 Clock\n§91: §c%sd§7 stack limit\n§a2: §c%sd§7 items moved\n§a3: §e%sd RF§7 available energy\n§a4: §fcan pull items: %ss\n§a5: §fcan push items: %ss",

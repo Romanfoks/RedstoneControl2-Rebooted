@@ -1,4 +1,6 @@
 {
+  "key.category.rs_ctr2": "Redstone Control 2",
+  "key.rs_ctr2.bend_key": "Режим гибки кабеля",
   "itemGroup.rs_ctr2": "Redstone Control 2",
   "rs_ctr2.subtitle.switch_flip": "Выключатель переключен",
   "rs_ctr2.subtitle.button_press": "Кнопка нажата",
@@ -202,7 +204,7 @@
   "item.rs_ctr2.probe": "Gate Probe",
   "item.rs_ctr2.probe.tip": "Предоставляет информацию о состоянии сигналов компонентов схем.",
   "item.rs_ctr2.screwdriver": "Отвёртка",
-  "item.rs_ctr2.screwdriver.tip": "ПКМ по микроблоку: поворот на 90° по часовой стрелке.\nShift + ПКМ: поворот против часовой стрелки.",
+  "item.rs_ctr2.screwdriver.tip": "ПКМ по микроблоку: поворот на 90° по часовой стрелке.\nShift + ПКМ: поворот против часовой стрелки.\nAlt + ПКМ: гибка кабеля на месте (меняются только порты).",
   "state.rs_ctr2.transformer": "\u00a7a0: \u00a7c%sd \u00a77RF/t Flow\n\u00a791: \u00a7c%sd \u00a77RF/t Limit\n\u00a7a2: \u00a77out \u00a7e%ss/%sd RF\n\u00a7a3: \u00a77into \u00a7e%ss/%ss RF",
   "state.rs_ctr2.fluid_mover": "\u00a790: \u00a7c0x%s08X\u00a77 Clock\n\u00a791: \u00a7c%sd\u00a77 mB Limit\n\u00a7a2: \u00a7c%sd\u00a77 mB Moved\n\u00a7a3: \u00a7e%sd RF\u00a77 available energy\n\u00a7a4: \u00a7bcan pull fluid: %ss\n\u00a7a5: \u00a7bcan push fluid: %ss",
   "state.rs_ctr2.item_mover": "\u00a790: \u00a7c0x%s08X\u00a77 Clock\n\u00a791: \u00a7c%sd\u00a77 stack limit\n\u00a7a2: \u00a7c%sd\u00a77 items moved\n\u00a7a3: \u00a7e%sd RF\u00a77 available energy\n\u00a7a4: \u00a7fcan pull items: %ss\n\u00a7a5: \u00a7fcan push items: %ss",

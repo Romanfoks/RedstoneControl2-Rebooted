@@ -57,7 +57,7 @@ public class ScrewdriverItem extends DocumentedItem implements IGridItem {
 		if (player.level().isClientSide) return InteractionResult.CONSUME;
 
 		int steps = player.isShiftKeyDown() ? 3 : 1;
-		boolean bend = player.isSprinting();
+		boolean bend = cd4017be.lib.tick.ServerBendState.isBend(player.getUUID());
 		boolean done;
 		if (bend) {
 			// sprinting + screwdriver: bend the part in place (horizontal rotate around own center),

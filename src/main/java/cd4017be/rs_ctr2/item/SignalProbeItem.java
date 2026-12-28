@@ -72,7 +72,7 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 	public void inventoryTick(
 		ItemStack stack, Level world, Entity entity, int slot, boolean sel
 	) {
-		if(!sel || world.isClientSide) return;
+		if(world.isClientSide) return;
 		CompoundTag old = cd4017be.lib.util.ItemFluidUtil.createTag(stack);
 		CompoundTag nbt = old.copy();
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));

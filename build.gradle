@@ -58,7 +58,8 @@ repositories {
 
 dependencies {
     compileOnly files("../CD4017BE_lib-Rebooted/build/libs/cd4017be_lib-${mc_version}-${lib_version}.jar")
-    compileOnly "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0"
+    // Sable Companion: runtimeOnly — loaded at launch, not compiled against, not bundled in jar
+    runtimeOnly "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0"
 }
 
 jar {
@@ -84,4 +85,25 @@ tasks.named('processResources') {
             into 'build/resources/main'
         }
     }
+}
+
+// Copy Sable Companion mod jar into run/*/mods at launch (runtime only, not in built jar)
+tasks.register('copySableToRunMods') {
+    doLast {
+        def sableJar = configurations.runtimeOnly.files.find { it.name.contains('sable-companion-common') }
+        if (sableJar) {
+            copy {
+                from sableJar
+                into file('run/client/mods')
+                into file('run/server/mods')
+            }
+            println "Copied Sable Companion to run mods: ${sableJar.name}"
+        }
+    }
+}
+tasks.named('runClient').configure {
+    dependsOn tasks.named('copySableToRunMods')
+}
+tasks.named('runServer').configure {
+    dependsOn tasks.named('copySableToRunMods')
 }

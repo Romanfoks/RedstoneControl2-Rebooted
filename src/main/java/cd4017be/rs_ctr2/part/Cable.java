@@ -296,15 +296,6 @@ public class Cable extends GridPart implements IWire {
 		super.rotate(steps);
 	}
 
-	/**Bend: rotate the whole cable horizontally around its own center,
-	 * keeping it inside the grid block. Voxels and ports move together,
-	 * so the cable stays visible. Only one cable rotates. */
-	@Override
-	public void bend(int steps) {
-		if ((steps & 3) == 0) return;
-		rotateInPlace(steps, net.minecraft.core.Direction.UP);
-	}
-
 	@Override
 	public boolean canMove(Direction d, int n) {
 		long m = mask(d.ordinal(), n), b0 = bounds & m, b1 = bounds & ~m;

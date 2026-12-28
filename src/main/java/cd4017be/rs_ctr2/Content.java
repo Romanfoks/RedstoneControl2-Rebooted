@@ -82,7 +82,7 @@ public class Content {
 	fluid_filter, fluid_counter, power_counter,
 	switcH, led, switch_array, led_array,
 	_7segment, bcd_converter, label, button,
-	hardness_sensor, growth_sensor;
+	hardness_sensor, growth_sensor, gyro;
 	public static WirelessItem
 	data_send, data_recv, block_send, block_recv;
 	public static MultiblockItem<Battery> battery;
@@ -177,6 +177,7 @@ public class Content {
 			switch_array = orientedPart(SwitchArray::new); led_array = orientedPart(LEDArray::new);
 			_7segment = orientedPart(_7Segment::new); bcd_converter = orientedPart(BCDConverter::new);
 			hardness_sensor = orientedPart(HardnessSensor::new); growth_sensor = orientedPart(GrowthSensor::new);
+			gyro = orientedPart(Gyro::new);
 			data_send = new WirelessItem(p, null, ISignalReceiver.TYPE_ID);
 			data_recv = data_send.pair;
 			block_send = new WirelessItem(p, null, IBlockSupplier.TYPE_ID);
@@ -227,6 +228,7 @@ public class Content {
 			reg(helper, "switch_array", switch_array); reg(helper, "led_array", led_array);
 			reg(helper, "_7segment", _7segment); reg(helper, "bcd_converter", bcd_converter);
 			reg(helper, "hardness_sensor", hardness_sensor); reg(helper, "growth_sensor", growth_sensor);
+			reg(helper, "gyro", gyro);
 			helper.register(rl("data_send"), data_send);
 			helper.register(rl("data_recv"), data_recv);
 			helper.register(rl("block_send"), block_send);
@@ -333,6 +335,7 @@ public class Content {
 		for (ResourceLocation loc : Cable.MODELS)
 			if (loc != null) ev.register(ModelResourceLocation.standalone(loc));
 		ev.register(ModelResourceLocation.standalone(Battery.MODEL));
+		ev.register(ModelResourceLocation.standalone(Main.rl("gyro")));
 		ev.register(ModelResourceLocation.standalone(SolarCell.MODEL));
 		ev.register(ModelResourceLocation.standalone(Memory.MODEL));
 		ev.register(ModelResourceLocation.standalone(ItemBuffer.MODEL));

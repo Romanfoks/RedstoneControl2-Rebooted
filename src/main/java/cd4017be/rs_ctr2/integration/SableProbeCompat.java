@@ -3,32 +3,47 @@ package cd4017be.rs_ctr2.integration;
 import java.lang.reflect.Method;
 import java.util.UUID;
 
+import cd4017be.api.grid.IGridHost;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Position;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
 /**
  * Bridges Gate Probe target lookup into Sable sub-levels without a compile-time
  * dependency on Sable. Uses Sable's public helper/container API via reflection,
  * guarded by {@link ModList#isLoaded(String)}.
+ *
+ * Sable stores sub-level blocks in chunks of the main Level, offset by
+ * {@code LevelPlot.getCenterBlock()}. {@code EmbeddedPlotLevelAccessor} expects
+ * plot-local coordinates and adds that center itself, so a BlockEntity's
+ * {@code getBlockPos()} (already offset) must be queried directly on the main
+ * Level, whereas a plot-local click position must have the center added once.
  */
 public final class SableProbeCompat {
 
-	/** Read-only view of a sub-level's block storage. */
-	public interface LevelAccess {
-		BlockState getBlockState(BlockPos pos);
-		BlockEntity getBlockEntity(BlockPos pos);
+	public static final class Target {
+		public final BlockPos pos;
+		public final BlockState state;
+		public final BlockEntity entity;
+
+		Target(BlockPos pos, BlockState state, BlockEntity entity) {
+			this.pos = pos;
+			this.state = state;
+			this.entity = entity;
+		}
+
+		public boolean isEmpty() {
+			return (state == null || state.isAir()) && entity == null;
+		}
 	}
 
 	private static boolean initialized;
 	private static Object helper;
 	private static Method helperContainingBE, helperContainingPos;
-	private static Method containerGet, containerSubLevel, subLevelPlot, subLevelId, plotAccessor;
-	private static Method accessorState, accessorEntity;
+	private static Method containerGet, containerSubLevel, subLevelPlot, subLevelId, plotCenter;
 
 	private SableProbeCompat() {}
 
@@ -40,15 +55,15 @@ public final class SableProbeCompat {
 			helper = Class.forName("dev.ryanhcode.sable.Sable").getField("HELPER").get(null);
 			Class<?> helperClass = helper.getClass();
 			helperContainingBE = helperClass.getMethod("getContaining", BlockEntity.class);
-			helperContainingPos = helperClass.getMethod("getContaining", Level.class, Position.class);
+			helperContainingPos = helperClass.getMethod("getContaining", Level.class, Vec3i.class);
 			Class<?> containerClass = Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelContainer");
 			containerGet = containerClass.getMethod("getContainer", Level.class);
 			containerSubLevel = containerClass.getMethod("getSubLevel", UUID.class);
 			Class<?> subLevelClass = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
 			subLevelId = subLevelClass.getMethod("getUniqueId");
 			subLevelPlot = subLevelClass.getMethod("getPlot");
-			plotAccessor = Class.forName("dev.ryanhcode.sable.sublevel.plot.LevelPlot")
-				.getMethod("getEmbeddedLevelAccessor");
+			plotCenter = Class.forName("dev.ryanhcode.sable.sublevel.plot.LevelPlot")
+				.getMethod("getCenterBlock");
 			return true;
 		} catch (Throwable t) {
 			helper = null;
@@ -76,67 +91,55 @@ public final class SableProbeCompat {
 		}
 	}
 
-	/** @return UUID of the Sable sub-level at a global position, or null */
-	public static UUID subLevelAt(Level level, Vec3 globalPos) {
-		if (level == null || globalPos == null || !init()) return null;
+	/** @return UUID of the Sable sub-level containing a plot-local position, or null */
+	public static UUID subLevelAt(Level level, Vec3i localPos) {
+		if (level == null || localPos == null || !init()) return null;
 		try {
-			return idOf(helperContainingPos.invoke(helper, level, globalPos));
+			return idOf(helperContainingPos.invoke(helper, level, localPos));
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	/** Combine sub-level lookup from the hit BlockEntity and the clicked position. */
+	public static UUID detect(Level level, Vec3i localPos, BlockEntity host) {
+		UUID sub = subLevelOf(host);
+		return sub != null ? sub : subLevelAt(level, localPos);
+	}
+
+	private static Object subLevelByUUID(Level level, UUID subLevel) {
+		if (level == null || subLevel == null || !init()) return null;
+		try {
+			return containerSubLevel.invoke(containerGet.invoke(null, level), subLevel);
 		} catch (Throwable t) {
 			return null;
 		}
 	}
 
 	/**
-	 * Resolve a loaded sub-level by UUID on either physical side.
-	 * @return block access into the sub-level, or null if Sable is absent/unloaded
+	 * Read a block in a Sable sub-level. Depending on where the hit position was
+	 * captured it may be in main-Level or plot-local coordinates, differing by
+	 * {@code LevelPlot.getCenterBlock()}; try both offsets and prefer the actual
+	 * grid host when reading a microblock.
+	 * @return null if the sub-level is not loaded, otherwise the current state/entity
 	 */
-	public static LevelAccess resolve(Level level, UUID subLevel) {
-		if (level == null || subLevel == null || !init()) return null;
+	public static Target query(Level level, UUID subLevel, BlockPos pos, boolean gridPart) {
+		Object sl = subLevelByUUID(level, subLevel);
+		if (sl == null || pos == null) return null;
+		BlockPos center;
 		try {
-			Object container = containerGet.invoke(null, level);
-			Object sl = containerSubLevel.invoke(container, subLevel);
-			if (sl == null) return null;
-			Object accessor = plotAccessor.invoke(subLevelPlot.invoke(sl));
-			Class<?> cls = accessor.getClass();
-			if (accessorState == null || accessorState.getDeclaringClass() != cls) {
-				accessorState = cls.getMethod("getBlockState", BlockPos.class);
-				accessorEntity = cls.getMethod("getBlockEntity", BlockPos.class);
-			}
-			Method state = accessorState, entity = accessorEntity;
-			return new LevelAccess() {
-				@Override
-				public BlockState getBlockState(BlockPos pos) {
-					try { return (BlockState)state.invoke(accessor, pos); }
-					catch (Throwable t) { return null; }
-				}
-
-				@Override
-				public BlockEntity getBlockEntity(BlockPos pos) {
-					try { return (BlockEntity)entity.invoke(accessor, pos); }
-					catch (Throwable t) { return null; }
-				}
-			};
+			center = (BlockPos)plotCenter.invoke(subLevelPlot.invoke(sl));
 		} catch (Throwable t) {
-			return null;
+			center = BlockPos.ZERO;
 		}
-	}
-
-	/** Combine sub-level lookup from the hit BlockEntity and the global hit location. */
-	public static UUID detect(Level level, BlockPos localPos, Vec3 globalPos, BlockEntity host) {
-		UUID fromBE = subLevelOf(host);
-		UUID fromPos = subLevelAt(level, globalPos);
-		if (fromBE != null && fromBE.equals(fromPos)) return fromBE;
-		if (fromBE != null) {
-			LevelAccess access = resolve(level, fromBE);
-			if (access != null) {
-				BlockEntity atPos = access.getBlockEntity(localPos);
-				if (atPos != null && (host == null || atPos == host)) return fromBE;
-			}
+		Target fallback = null;
+		BlockPos[] candidates = {pos, pos.offset(center), pos.subtract(center)};
+		for (int i = 0; i < candidates.length; i++) {
+			BlockPos p = candidates[i];
+			Target t = new Target(p, level.getBlockState(p), level.getBlockEntity(p));
+			if (gridPart && t.entity instanceof IGridHost) return t;
+			if (fallback == null && !t.isEmpty()) fallback = t;
 		}
-		if (fromPos != null) {
-			LevelAccess access = resolve(level, fromPos);
-			if (access != null && access.getBlockEntity(localPos) != null) return fromPos;
-		}
-		return fromBE != null ? fromBE : fromPos;
+		return fallback != null ? fallback : new Target(pos, level.getBlockState(pos), level.getBlockEntity(pos));
 	}
 }

@@ -10,7 +10,7 @@ import cd4017be.lib.item.DocumentedItem;
 import cd4017be.lib.text.TooltipUtil;
 import cd4017be.rs_ctr2.api.IProbeInfo;
 import cd4017be.rs_ctr2.integration.SableProbeCompat;
-import cd4017be.rs_ctr2.integration.SableProbeCompat.LevelAccess;
+import cd4017be.rs_ctr2.integration.SableProbeCompat.Target;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -57,10 +57,9 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		nbt.putByte("gp", (byte)pos);
 		BlockEntity host = grid instanceof BlockEntity ? (BlockEntity)grid : null;
 		BlockPos targetPos = host != null ? host.getBlockPos() : hit.getBlockPos();
-		UUID sub = SableProbeCompat.detect(player.level(), targetPos, hit.getLocation(), host);
+		UUID sub = SableProbeCompat.detect(player.level(), hit.getBlockPos(), host);
 		if (sub != null) {
-			// Grid BE position is in sub-level local coordinates; the raw hit
-			// position may still be in global coordinates.
+			// BlockEntity.getBlockPos() is already in main-Level (plot-offset) coordinates.
 			nbt.putUUID("sp", sub);
 			nbt.putLong("bp", targetPos.asLong());
 		} else {
@@ -77,11 +76,11 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		if (use.getLevel().isClientSide) return InteractionResult.CONSUME;
 		CompoundTag nbt = cd4017be.lib.util.ItemFluidUtil.createTag(use.getItemInHand());
 		nbt.putByte("gp", (byte)-1);
-		nbt.putLong("bp", use.getClickedPos().asLong());
-		UUID sub = SableProbeCompat.detect(use.getLevel(), use.getClickedPos(), use.getClickLocation(),
+		UUID sub = SableProbeCompat.detect(use.getLevel(), use.getClickedPos(),
 			use.getLevel().getBlockEntity(use.getClickedPos()));
 		if (sub != null) nbt.putUUID("sp", sub);
 		else nbt.remove("sp");
+		nbt.putLong("bp", use.getClickedPos().asLong());
 		cd4017be.lib.util.ItemFluidUtil.setTag(use.getItemInHand(), nbt);
 		return InteractionResult.SUCCESS;
 	}
@@ -94,9 +93,10 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		CompoundTag old = cd4017be.lib.util.ItemFluidUtil.createTag(stack);
 		CompoundTag nbt = old.copy();
 		UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
-		LevelAccess access = sub != null ? SableProbeCompat.resolve(world, sub) : null;
-		if (sub != null && access == null) return;
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));
+		byte gp = nbt.getByte("gp");
+		Target target = sub != null ? SableProbeCompat.query(world, sub, pos, gp >= 0) : null;
+		if (sub != null && target == null) return;
 		if (sub == null && !pos.closerThan(entity.blockPosition(), 8)) {
 			nbt.remove("ports");
 			nbt.remove("info");
@@ -107,8 +107,7 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		// Always re-read current part state so NBT stays in sync with world.
 		// No distance check — the probe visual now always reads from world
 		// (drawDisplay), but keeping NBT updated is good for other consumers.
-		BlockEntity te = access != null ? access.getBlockEntity(pos) : world.getBlockEntity(pos);
-		byte gp = nbt.getByte("gp");
+		BlockEntity te = target != null ? target.entity : world.getBlockEntity(pos);
 		if (gp >= 0 && te instanceof IGridHost) {
 			IGridHost host = (IGridHost)te;
 			long m = 1L << gp;
@@ -131,11 +130,11 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 	public static void packInfo(CompoundTag nbt, Level world) {
 		if (nbt == null || !nbt.contains("bp")) return;
 		UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
-		LevelAccess access = sub != null ? SableProbeCompat.resolve(world, sub) : null;
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));
-		BlockEntity te = access != null ? access.getBlockEntity(pos) : world.getBlockEntity(pos);
-		Object info = te;
 		byte gp = nbt.getByte("gp");
+		Target target = sub != null ? SableProbeCompat.query(world, sub, pos, gp >= 0) : null;
+		BlockEntity te = target != null ? target.entity : world.getBlockEntity(pos);
+		Object info = te;
 		if (gp >= 0 && te instanceof IGridHost) {
 			long m = 1L << gp;
 			GridPart part = ((IGridHost)te).findPart(p -> (p.bounds & m) != 0 && p.ports.length > 0);

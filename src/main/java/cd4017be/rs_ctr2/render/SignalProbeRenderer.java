@@ -13,7 +13,7 @@ import cd4017be.api.grid.IGridHost;
 import cd4017be.lib.render.model.JitBakedModel;
 import cd4017be.lib.util.VoxelShape4x4x4;
 import cd4017be.rs_ctr2.integration.SableProbeCompat;
-import cd4017be.rs_ctr2.integration.SableProbeCompat.LevelAccess;
+import cd4017be.rs_ctr2.integration.SableProbeCompat.Target;
 import cd4017be.rs_ctr2.item.SignalProbeItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -175,15 +175,17 @@ public class SignalProbeRenderer extends BlockEntityWithoutLevelRenderer {
 		PoseStack mat, Minecraft mc, CompoundTag nbt, BlockPos pos, byte gp,
 		MultiBufferSource rtb, int light, int overlay
 	) {
-		LevelAccess access = nbt.hasUUID("sp")
-			? SableProbeCompat.resolve(mc.level, nbt.getUUID("sp")) : null;
+		Target target = nbt.hasUUID("sp")
+			? SableProbeCompat.query(mc.level, nbt.getUUID("sp"), pos, gp >= 0) : null;
+		if (nbt.hasUUID("sp") && target == null) return ItemStack.EMPTY;
+		pos = target != null ? target.pos : pos;
 		if (gp < 0) {
 			mat.scale(.125F, .125F, .125F);
 			mat.translate(-.5, -.5, -.5);
-			BlockState state = access != null ? access.getBlockState(pos) : mc.level.getBlockState(pos);
-			if (state == null) return ItemStack.EMPTY;
+			BlockState state = target != null ? target.state : mc.level.getBlockState(pos);
+			if (state == null || state.isAir()) return ItemStack.EMPTY;
 			mat.pushPose();
-			ModelData data = access != null ? ModelData.EMPTY : mc.level.getModelData(pos);
+			ModelData data = mc.level.getModelData(pos);
 			if (data == null) data = ModelData.EMPTY;
 			BlockRenderDispatcher renderer = mc.getBlockRenderer();
 			net.minecraft.client.renderer.RenderType renderType = net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(state, false);
@@ -192,7 +194,7 @@ public class SignalProbeRenderer extends BlockEntityWithoutLevelRenderer {
 			bounds.grid = System.currentTimeMillis() << 54 >> 63;
 			return new ItemStack(state.getBlock().asItem());
 		}
-		BlockEntity te = access != null ? access.getBlockEntity(pos) : mc.level.getBlockEntity(pos);
+		BlockEntity te = target != null ? target.entity : mc.level.getBlockEntity(pos);
 		if (!(te instanceof IGridHost)) return ItemStack.EMPTY;
 		long m = 1L << gp;
 		GridPart part = ((IGridHost)te).findPart(p -> (p.bounds & m) != 0 && p.ports.length != 0);

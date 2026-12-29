@@ -61,10 +61,7 @@ repositories {
 dependencies {
     compileOnly files("../CD4017BE_lib-Rebooted/build/libs/cd4017be_lib-${mc_version}-${lib_version}.jar")
     // Sable mod: runtimeOnly — loaded at launch, not compiled against, not bundled in jar
-    // transitive = false — don't pull Create/Ponder/Flywheel/etc., user adds those manually if needed
-    runtimeOnly("dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.7") {
-        transitive = false
-    }
+    runtimeOnly "dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.7"
 }
 
 jar {

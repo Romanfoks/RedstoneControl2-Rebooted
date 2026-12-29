@@ -1,6 +1,20 @@
 {
-	"parent": "block/cube_all",
+	"parent": "rs_ctr2:part/gate",
 	"textures": {
-		"all": "rs_ctr2:block/part/growth_sensor"
-	}
+		"particle": "#main",
+		"main": "rs_ctr2:block/part/growth_sensor",
+		"portU": "rs_ctr2:block/part/growth_sensor",
+		"portD": "rs_ctr2:block/part/growth_sensor",
+		"portL": "rs_ctr2:block/part/growth_sensor",
+		"portR": "rs_ctr2:block/part/growth_sensor"
+	},
+	"loader": "cd4017be_lib:rcp",
+	"code": [
+		"Loc Q = [0,0,0, 4,4,4]#, T = [0,0, 16,16]#;",
+		"for(F:['V-uB', 'V+uT']) ARG.rect(Q, T, F);",
+		"ARG.rect(Q, T, '-VuW', 'portU');",
+		"ARG.rect(Q, T, '+vuE', 'portD');",
+		"ARG.rect(Q, T, 'Uv+S', 'portL');",
+		"ARG.rect(Q, T, 'Uv-N', 'portR');"
+	]
 }

@@ -335,7 +335,6 @@ public class Content {
 		for (ResourceLocation loc : Cable.MODELS)
 			if (loc != null) ev.register(ModelResourceLocation.standalone(loc));
 		ev.register(ModelResourceLocation.standalone(Battery.MODEL));
-		ev.register(ModelResourceLocation.standalone(Main.rl("gyro")));
 		ev.register(ModelResourceLocation.standalone(SolarCell.MODEL));
 		ev.register(ModelResourceLocation.standalone(Memory.MODEL));
 		ev.register(ModelResourceLocation.standalone(ItemBuffer.MODEL));

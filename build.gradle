@@ -99,7 +99,7 @@ tasks.named('processResources') {
 // Copy Sable mod jar into run/*/mods at launch (runtime only, not in built jar)
 tasks.register('copySableToRunMods') {
     doLast {
-        def sableJar = configurations.runtimeOnly.files.find { it.name.contains('sable-neoforge-1.21.1') }
+        def sableJar = configurations.runtimeClasspath.files.find { it.name.contains('sable-neoforge-1.21.1') }
         if (sableJar) {
             copy {
                 from sableJar

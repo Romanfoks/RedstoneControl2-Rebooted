@@ -13,6 +13,9 @@ Adds compact circuitry in the form of microblock logic gates and various automat
 All based on the microblock system from CD4017BE_lib.
 '''
 
+[[mixins]]
+config="rs_ctr2.mixins.json"
+
 [[dependencies.rs_ctr2]]
     modId="neoforge"
     type="required"

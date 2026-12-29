@@ -2,7 +2,11 @@
 	"parent": "rs_ctr2:part/gate",
 	"textures": {
 		"particle": "#main",
-		"main": "rs_ctr2:block/part/growth_sensor"
+		"main": "rs_ctr2:block/part/growth_sensor",
+		"portU": "rs_ctr2:block/part/growth_sensor",
+		"portD": "rs_ctr2:block/part/growth_sensor",
+		"portL": "rs_ctr2:block/part/growth_sensor",
+		"portR": "rs_ctr2:block/part/growth_sensor"
 	},
 	"loader": "cd4017be_lib:rcp",
 	"code": [

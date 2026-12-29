@@ -111,6 +111,7 @@ public class Main {
 				output.accept(Content.button);
 				output.accept(Content.hardness_sensor);
 				output.accept(Content.growth_sensor);
+				output.accept(Content.gyro);
 				output.accept(Content.data_send);
 				output.accept(Content.data_recv);
 				output.accept(Content.block_send);

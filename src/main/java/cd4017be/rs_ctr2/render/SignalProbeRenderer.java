@@ -12,6 +12,8 @@ import cd4017be.api.grid.GridPart;
 import cd4017be.api.grid.IGridHost;
 import cd4017be.lib.render.model.JitBakedModel;
 import cd4017be.lib.util.VoxelShape4x4x4;
+import cd4017be.rs_ctr2.integration.SableProbeCompat;
+import cd4017be.rs_ctr2.integration.SableProbeCompat.LevelAccess;
 import cd4017be.rs_ctr2.item.SignalProbeItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -106,7 +108,7 @@ public class SignalProbeRenderer extends BlockEntityWithoutLevelRenderer {
 		mat.mulPose(com.mojang.math.Axis.XP.rotationDegrees(mc.player.getXRot()));
 		mat.mulPose(com.mojang.math.Axis.YP.rotationDegrees(mc.player.getYRot() + 180));
 		pr.row(5).col(64).print(drawBlock(
-			mat, mc, BlockPos.of(nbt.getLong("bp")),
+			mat, mc, nbt, BlockPos.of(nbt.getLong("bp")),
 			nbt.getByte("gp"), rtb, light, overlay
 		).getHoverName(), 96);
 		long b = bounds.grid;
@@ -170,15 +172,18 @@ public class SignalProbeRenderer extends BlockEntityWithoutLevelRenderer {
 	}
 
 	private ItemStack drawBlock(
-		PoseStack mat, Minecraft mc, BlockPos pos, byte gp,
+		PoseStack mat, Minecraft mc, CompoundTag nbt, BlockPos pos, byte gp,
 		MultiBufferSource rtb, int light, int overlay
 	) {
+		LevelAccess access = nbt.hasUUID("sp")
+			? SableProbeCompat.resolve(mc.level, nbt.getUUID("sp")) : null;
 		if (gp < 0) {
 			mat.scale(.125F, .125F, .125F);
 			mat.translate(-.5, -.5, -.5);
-			BlockState state = mc.level.getBlockState(pos);
+			BlockState state = access != null ? access.getBlockState(pos) : mc.level.getBlockState(pos);
+			if (state == null) return ItemStack.EMPTY;
 			mat.pushPose();
-			ModelData data = mc.level.getModelData(pos);
+			ModelData data = access != null ? ModelData.EMPTY : mc.level.getModelData(pos);
 			if (data == null) data = ModelData.EMPTY;
 			BlockRenderDispatcher renderer = mc.getBlockRenderer();
 			net.minecraft.client.renderer.RenderType renderType = net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(state, false);
@@ -187,7 +192,7 @@ public class SignalProbeRenderer extends BlockEntityWithoutLevelRenderer {
 			bounds.grid = System.currentTimeMillis() << 54 >> 63;
 			return new ItemStack(state.getBlock().asItem());
 		}
-		BlockEntity te = mc.level.getBlockEntity(pos);
+		BlockEntity te = access != null ? access.getBlockEntity(pos) : mc.level.getBlockEntity(pos);
 		if (!(te instanceof IGridHost)) return ItemStack.EMPTY;
 		long m = 1L << gp;
 		GridPart part = ((IGridHost)te).findPart(p -> (p.bounds & m) != 0 && p.ports.length != 0);

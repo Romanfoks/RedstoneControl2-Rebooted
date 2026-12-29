@@ -61,7 +61,14 @@ repositories {
 dependencies {
     compileOnly files("../CD4017BE_lib-Rebooted/build/libs/cd4017be_lib-${mc_version}-${lib_version}.jar")
     // Sable mod: runtimeOnly — loaded at launch, not compiled against, not bundled in jar
-    runtimeOnly "dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.7"
+    // Exclude Sable's heavy optional deps (Create, Ponder, Flywheel, Registrate, Veil)
+    runtimeOnly("dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.7") {
+        exclude group: "com.simibubi.create"
+        exclude group: "net.createmod.ponder"
+        exclude group: "dev.engine-room.flywheel"
+        exclude group: "com.tterrag.registrate"
+        exclude group: "foundry.veil"
+    }
 }
 
 jar {

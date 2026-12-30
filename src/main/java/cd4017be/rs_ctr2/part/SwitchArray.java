@@ -5,6 +5,7 @@ import net.minecraft.sounds.SoundSource;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import static cd4017be.lib.network.Sync.ALL;
+import static cd4017be.lib.tick.GateUpdater.GATE_UPDATER;
 import static cd4017be.math.Linalg.dadd;
 import static cd4017be.math.MCConv.blockRelVecF;
 import static cd4017be.math.Orient.orient;
@@ -12,6 +13,8 @@ import static cd4017be.rs_ctr2.Content.SWITCH_FLIp;
 import static cd4017be.rs_ctr2.Content.switch_array;
 import static cd4017be.rs_ctr2.part.Switch.OFF;
 import static cd4017be.rs_ctr2.part.Switch.ON;
+
+import cd4017be.lib.tileentity.BaseTileEntity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -60,7 +63,16 @@ public class SwitchArray extends ExtendablePart implements IDynamicPart {
 	onInteract(Player player, InteractionHand hand, BlockHitResult hit, int pos) {
 		InteractionResult ret = super.onInteract(player, hand, hit, pos);
 		if (ret != InteractionResult.PASS || player.isCrouching()) return ret;
-		if (player.level().isClientSide) return InteractionResult.CONSUME;
+		// Client-side prediction: animate the switch immediately
+		if (player.level().isClientSide && host != null) {
+			Vec3 vec = hit.getLocation();
+			float[] v = dadd(3, blockRelVecF(vec, hit.getBlockPos()), -0.5F);
+			orient(orient.inv().o, v);
+			pos = ((this.pos << 1) + (this.pos >> 5) & 6) + 1 - (int)(v[0] * 8F + 4F);
+			state ^= 1 << pos;
+			((BaseTileEntity)host).refreshRender();
+			return InteractionResult.CONSUME;
+		}
 		Vec3 vec = hit.getLocation();
 		float[] v = dadd(3, blockRelVecF(vec, hit.getBlockPos()), -0.5F);
 		orient(orient.inv().o, v);
@@ -113,6 +125,7 @@ public class SwitchArray extends ExtendablePart implements IDynamicPart {
 	@Override
 	public void readSync(FriendlyByteBuf pkt) {
 		state = pkt.readByte();
+		if (host != null) ((BaseTileEntity)host).refreshRender();
 	}
 
 	@Override

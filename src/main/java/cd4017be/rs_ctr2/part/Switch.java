@@ -7,8 +7,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.resources.ResourceLocation;
 
 import static cd4017be.lib.network.Sync.ALL;
+import static cd4017be.lib.tick.GateUpdater.GATE_UPDATER;
 import static cd4017be.rs_ctr2.Content.SWITCH_FLIp;
 import static cd4017be.rs_ctr2.Content.switcH;
+
+import cd4017be.lib.tileentity.BaseTileEntity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
@@ -54,7 +57,12 @@ public class Switch extends OrientedPart implements IDynamicPart {
 	onInteract(Player player, InteractionHand hand, BlockHitResult hit, int pos) {
 		if (hand == null || player.isCrouching())
 			return super.onInteract(player, hand, hit, pos);
-		if (player.level().isClientSide) return InteractionResult.CONSUME;
+		// Client-side prediction: animate the switch immediately
+		if (player.level().isClientSide && host != null) {
+			state = (byte)~state;
+			((BaseTileEntity)host).refreshRender();
+			return InteractionResult.CONSUME;
+		}
 		out.updateInput(state = (byte)~state);
 		host.updateDisplay();
 		Vec3 vec = hit.getLocation();
@@ -113,6 +121,7 @@ public class Switch extends OrientedPart implements IDynamicPart {
 	@Override
 	public void readSync(FriendlyByteBuf pkt) {
 		state = pkt.readByte();
+		if (host != null) ((BaseTileEntity)host).refreshRender();
 	}
 
 	@Override

@@ -12,6 +12,8 @@ import static cd4017be.rs_ctr2.Content.led_array;
 import static cd4017be.rs_ctr2.util.Utils.heldColor;
 import static cd4017be.rs_ctr2.util.Utils.serverAction;
 
+import cd4017be.lib.tileentity.BaseTileEntity;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -66,10 +68,11 @@ public class LEDArray extends ExtendablePart implements IDynamicPart, ISignalRec
 	public InteractionResult
 	onInteract(Player player, InteractionHand hand, BlockHitResult hit, int pos) {
 		DyeColor color = heldColor(player, hand);
-		return color != null ? serverAction(player, ()-> {
+		if (color != null) return serverAction(player, ()-> {
 			this.color = color;
 			host.onPartChange();
-		}) : super.onInteract(player, hand, hit, pos);
+		});
+		return super.onInteract(player, hand, hit, pos);
 	}
 
 	@Override
@@ -87,8 +90,14 @@ public class LEDArray extends ExtendablePart implements IDynamicPart, ISignalRec
 
 	@Override
 	public void updateInput(int value, int rec) {
-		if (state != (state = (byte)value) && host != null)
+		if (state != (state = (byte)value) && host != null) {
 			host.updateDisplay();
+			if (host instanceof net.minecraft.world.level.block.entity.BlockEntity) {
+				net.minecraft.world.level.Level level = ((net.minecraft.world.level.block.entity.BlockEntity)host).getLevel();
+				if (level != null && level.isClientSide())
+					((BaseTileEntity)host).refreshRender();
+			}
+		}
 	}
 
 	@Override
@@ -123,6 +132,7 @@ public class LEDArray extends ExtendablePart implements IDynamicPart, ISignalRec
 	@Override
 	public void readSync(FriendlyByteBuf pkt) {
 		state = pkt.readByte();
+		if (host != null) ((BaseTileEntity)host).refreshRender();
 	}
 
 	@Override

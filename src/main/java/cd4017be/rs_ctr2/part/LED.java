@@ -7,9 +7,12 @@ import net.minecraft.resources.ResourceLocation;
 
 import static cd4017be.lib.network.Sync.ALL;
 import static cd4017be.lib.network.Sync.Type.Enum;
+import static cd4017be.lib.tick.GateUpdater.GATE_UPDATER;
 import static cd4017be.rs_ctr2.Content.led;
 import static cd4017be.rs_ctr2.util.Utils.heldColor;
 import static cd4017be.rs_ctr2.util.Utils.serverAction;
+
+import cd4017be.lib.tileentity.BaseTileEntity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
@@ -89,8 +92,14 @@ public class LED extends OrientedPart implements IDynamicPart, ISignalReceiver {
 
 	@Override
 	public void updateInput(int value, int rec) {
-		if (state ^ (state = value != 0) && host != null)
+		if (state ^ (state = value != 0) && host != null) {
 			host.updateDisplay();
+			if (host instanceof net.minecraft.world.level.block.entity.BlockEntity) {
+				net.minecraft.world.level.Level level = ((net.minecraft.world.level.block.entity.BlockEntity)host).getLevel();
+				if (level != null && level.isClientSide())
+					((BaseTileEntity)host).refreshRender();
+			}
+		}
 	}
 
 	public static final ResourceLocation LED = Main.rl("part/led");
@@ -122,6 +131,7 @@ public class LED extends OrientedPart implements IDynamicPart, ISignalReceiver {
 	@Override
 	public void readSync(FriendlyByteBuf pkt) {
 		state = pkt.readBoolean();
+		if (host != null) ((BaseTileEntity)host).refreshRender();
 	}
 
 	@Override

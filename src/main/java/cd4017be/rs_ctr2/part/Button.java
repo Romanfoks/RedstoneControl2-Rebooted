@@ -28,6 +28,7 @@ import cd4017be.lib.network.Sync;
 import cd4017be.lib.part.OrientedPart;
 import cd4017be.lib.render.GridModels;
 import cd4017be.lib.tick.IGate;
+import cd4017be.lib.tileentity.BaseTileEntity;
 import cd4017be.lib.util.Orientation;
 import cd4017be.rs_ctr2.Main;
 import cd4017be.rs_ctr2.container.ContainerButton;
@@ -100,6 +101,17 @@ implements IDynamicPart, IGate, IUnnamedContainerProvider, IPlayerPacketReceiver
 		if (hand == null || crouch && !player.getItemInHand(hand).isEmpty())
 			return super.onInteract(player, hand, hit, pos);
 		DyeColor color = heldColor(player, hand);
+		// Client-side prediction: animate the button immediately so it responds
+		// without waiting for the server sync packet (which breaks on Sable
+		// sub-levels due to global/local coordinate mismatch).
+		if (player.level().isClientSide && host != null) {
+			if (state == 0) {
+				GATE_UPDATER.add(this);
+				state = -1;
+			} else state = delay;
+			((BaseTileEntity)host).refreshRender();
+			return InteractionResult.CONSUME;
+		}
 		return serverAction(player,
 			color != null ? ()-> {
 				this.color = color;

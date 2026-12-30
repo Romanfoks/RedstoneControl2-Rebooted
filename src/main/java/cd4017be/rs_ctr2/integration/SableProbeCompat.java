@@ -3,6 +3,8 @@ package cd4017be.rs_ctr2.integration;
 import java.lang.reflect.Method;
 import java.util.UUID;
 
+import org.joml.Vector3d;
+
 import cd4017be.api.grid.IGridHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -44,6 +46,8 @@ public final class SableProbeCompat {
 	private static Object helper;
 	private static Method helperContainingBE, helperContainingPos;
 	private static Method containerGet, containerSubLevel, subLevelPlot, subLevelId, plotCenter;
+	/** Gyro: SubLevel.logicalPose() -> Pose3dc.orientation() -> Quaterniondc.getEulerAnglesYXZ(Vector3d) */
+	private static Method subLevelLogicalPose, poseOrientation, quatGetEulerAnglesYXZ;
 
 	private SableProbeCompat() {}
 
@@ -62,6 +66,11 @@ public final class SableProbeCompat {
 			Class<?> subLevelClass = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
 			subLevelId = subLevelClass.getMethod("getUniqueId");
 			subLevelPlot = subLevelClass.getMethod("getPlot");
+			subLevelLogicalPose = subLevelClass.getMethod("logicalPose");
+			Class<?> poseClass = subLevelLogicalPose.getReturnType();
+			poseOrientation = poseClass.getMethod("orientation");
+			Class<?> quatClass = poseOrientation.getReturnType();
+			quatGetEulerAnglesYXZ = quatClass.getMethod("getEulerAnglesYXZ", Vector3d.class);
 			plotCenter = Class.forName("dev.ryanhcode.sable.sublevel.plot.LevelPlot")
 				.getMethod("getCenterBlock");
 			return true;
@@ -141,5 +150,37 @@ public final class SableProbeCompat {
 			if (fallback == null && !t.isEmpty()) fallback = t;
 		}
 		return fallback != null ? fallback : new Target(pos, level.getBlockState(pos), level.getBlockEntity(pos));
+	}
+
+	/**
+	 * Gyro: rotation of the whole Sable construction (sub-level) containing the given block position,
+	 * taken from the center of the construction's logical pose.
+	 * @return {@code int[] {yawDeg, pitchDeg, rollDeg}} in [0, 360), or null when Sable is not loaded
+	 *         or the position is not inside any sub-level.
+	 */
+	public static int[] constructionRotation(Level level, BlockPos pos) {
+		if (level == null || pos == null || !initialized || quatGetEulerAnglesYXZ == null)
+			return null;
+		try {
+			Object subLevel = helperContainingPos.invoke(helper, level, pos);
+			if (subLevel == null) return null;
+			Object pose = subLevelLogicalPose.invoke(subLevel);
+			Object orientation = poseOrientation.invoke(pose);
+			Vector3d angles = new Vector3d();
+			quatGetEulerAnglesYXZ.invoke(orientation, angles);
+			// JOML getEulerAnglesYXZ: dest.x = yaw around Y, dest.y = pitch around X, dest.z = roll around Z
+			return new int[] {
+				normDeg(angles.x),
+				normDeg(angles.y),
+				normDeg(angles.z)
+			};
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	private static int normDeg(double rad) {
+		int d = (int) Math.round(Math.toDegrees(rad));
+		return ((d % 360) + 360) % 360;
 	}
 }

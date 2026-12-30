@@ -7,6 +7,7 @@ import cd4017be.lib.network.Sync;
 import cd4017be.lib.part.OrientedPart;
 import cd4017be.lib.util.Orientation;
 import cd4017be.rs_ctr2.api.IProbeInfo;
+import cd4017be.rs_ctr2.integration.SableProbeCompat;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.neoforged.fml.ModList;
@@ -43,6 +44,18 @@ public class Gyro extends OrientedPart implements ISignalReceiver, IProbeInfo {
 	}
 
 	private void updateAngles() {
+		// Prefer the rotation of the whole Sable construction (sub-level) this microblock is part of,
+		// measured from the center of the construction's logical pose.
+		if (host != null && ModList.get().isLoaded("sable")) {
+			int[] rot = SableProbeCompat.constructionRotation(host.world(), host.pos());
+			if (rot != null) {
+				yaw = rot[0];
+				pitch = rot[1];
+				roll = rot[2];
+				return;
+			}
+		}
+		// Fallback: microblock's own orientation
 		Direction u = orient.u;
 		Direction b = orient.b;
 		Direction r = orient.r;
@@ -121,6 +134,7 @@ public class Gyro extends OrientedPart implements ISignalReceiver, IProbeInfo {
 
 	@Override
 	public Object[] stateInfo() {
+		updateAngles();
 		boolean sable = ModList.get().isLoaded("sable");
 		return new Object[] {
 			"state.rs_ctr2.gyro", pitch, roll, yaw, sable

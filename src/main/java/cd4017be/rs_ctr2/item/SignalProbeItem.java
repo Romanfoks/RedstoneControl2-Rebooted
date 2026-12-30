@@ -95,7 +95,15 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));
 		byte gp = nbt.getByte("gp");
-		Target target = sub != null ? SableProbeCompat.query(world, sub, pos, gp >= 0) : null;
+		Target target = null;
+		// Avoid SableProbeCompat.query on server side to prevent chunk generation crashes
+		if (sub != null && world.isClientSide) {
+			try {
+				target = SableProbeCompat.query(world, sub, pos, gp >= 0);
+			} catch (Throwable e) {
+				target = null;
+			}
+		}
 		if (sub != null && target == null) return;
 		if (sub == null && !pos.closerThan(entity.blockPosition(), 8)) {
 			nbt.remove("ports");
@@ -132,7 +140,14 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));
 		byte gp = nbt.getByte("gp");
-		Target target = sub != null ? SableProbeCompat.query(world, sub, pos, gp >= 0) : null;
+		Target target = null;
+		if (sub != null && world.isClientSide) {
+			try {
+				target = SableProbeCompat.query(world, sub, pos, gp >= 0);
+			} catch (Throwable e) {
+				target = null;
+			}
+		}
 		BlockEntity te = target != null ? target.entity : world.getBlockEntity(pos);
 		Object info = te;
 		if (gp >= 0 && te instanceof IGridHost) {

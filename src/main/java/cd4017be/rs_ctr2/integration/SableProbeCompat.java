@@ -162,22 +162,16 @@ public final class SableProbeCompat {
 		if (level == null || pos == null || !init()) return null;
 		// direct hit (main Level)
 		if (level.getBlockEntity(pos) instanceof IGridHost) return pos;
-		// sub-level offset
-		Object subLevel;
+		// sub-level offset: find the sub-level containing this position, then query for the host
+		UUID sub;
 		try {
-			subLevel = helperContainingPos.invoke(helper, level, pos);
+			sub = idOf(helperContainingPos.invoke(helper, level, pos));
 		} catch (Throwable t) {
 			return null;
 		}
-		if (subLevel == null) return null;
-		BlockPos center;
-		try {
-			center = (BlockPos) plotCenter.invoke(subLevelPlot.invoke(subLevel));
-		} catch (Throwable t) {
-			center = BlockPos.ZERO;
-		}
-		if (level.getBlockEntity(pos.offset(center)) instanceof IGridHost) return pos.offset(center);
-		if (level.getBlockEntity(pos.subtract(center)) instanceof IGridHost) return pos.subtract(center);
+		if (sub == null) return null;
+		Target target = query(level, sub, pos, true);
+		if (target != null && target.entity instanceof IGridHost) return target.pos;
 		return null;
 	}
 

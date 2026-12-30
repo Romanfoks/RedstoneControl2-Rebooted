@@ -149,7 +149,36 @@ public final class SableProbeCompat {
 			if (gridPart && t.entity instanceof IGridHost) return t;
 			if (fallback == null && !t.isEmpty()) fallback = t;
 		}
-		return fallback != null ? fallback : new Target(pos, level.getBlockState(pos), level.getBlockEntity(pos));
+			return fallback != null ? fallback : new Target(pos, level.getBlockState(pos), level.getBlockEntity(pos));
+	}
+
+	/**
+	 * Resolve the main-Level position of a microblock host block for a click position,
+	 * handling Sable sub-level coordinate offsets. On a sub-level the hit position may be
+	 * plot-local, while the host block entity lives in the main Level at {@code pos + center}.
+	 * @return the adjusted host position in main-Level coords, or null if no {@link IGridHost} found
+	 */
+	public static BlockPos resolveHost(Level level, BlockPos pos) {
+		if (level == null || pos == null || !init()) return null;
+		// direct hit (main Level)
+		if (level.getBlockEntity(pos) instanceof IGridHost) return pos;
+		// sub-level offset
+		Object subLevel;
+		try {
+			subLevel = helperContainingPos.invoke(helper, level, pos);
+		} catch (Throwable t) {
+			return null;
+		}
+		if (subLevel == null) return null;
+		BlockPos center;
+		try {
+			center = (BlockPos) plotCenter.invoke(subLevelPlot.invoke(subLevel));
+		} catch (Throwable t) {
+			center = BlockPos.ZERO;
+		}
+		if (level.getBlockEntity(pos.offset(center)) instanceof IGridHost) return pos.offset(center);
+		if (level.getBlockEntity(pos.subtract(center)) instanceof IGridHost) return pos.subtract(center);
+		return null;
 	}
 
 	/**

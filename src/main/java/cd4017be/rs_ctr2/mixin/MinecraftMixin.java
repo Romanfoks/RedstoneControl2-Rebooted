@@ -6,8 +6,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import cd4017be.api.grid.IGridHost;
 import cd4017be.api.grid.IGridItem;
+import cd4017be.rs_ctr2.integration.SableProbeCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;
@@ -41,8 +41,9 @@ public abstract class MinecraftMixin {
 		if (inputEvent.isCanceled() || this.hitResult.getType() != HitResult.Type.BLOCK) return;
 		BlockHitResult hit = (BlockHitResult)this.hitResult;
 		BlockPos pos = hit.getBlockPos();
-		if (!(this.level.getBlockEntity(pos) instanceof IGridHost)) return;
-		this.gameMode.startDestroyBlock(pos, hit.getDirection());
+		BlockPos hostPos = SableProbeCompat.resolveHost(this.level, pos);
+		if (hostPos == null) return;
+		this.gameMode.startDestroyBlock(hostPos, hit.getDirection());
 		if (inputEvent.shouldSwingHand()) this.player.swing(InteractionHand.MAIN_HAND);
 		cir.setReturnValue(false);
 	}

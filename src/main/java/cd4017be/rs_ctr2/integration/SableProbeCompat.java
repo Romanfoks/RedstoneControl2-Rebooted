@@ -154,13 +154,12 @@ public final class SableProbeCompat {
 
 	/**
 	 * Resolve the main-Level position of a microblock host block for a click position,
-	 * handling Sable sub-level coordinate offsets. On a sub-level the hit position may be
-	 * plot-local, while the host block entity lives in the main Level at {@code pos + center}.
+	 * handling Sable sub-level coordinate offsets.
 	 * @return the adjusted host position in main-Level coords, or null if no {@link IGridHost} found
 	 */
 	public static BlockPos resolveHost(Level level, BlockPos pos) {
 		if (level == null || pos == null || !init()) return null;
-		// direct hit (main Level)
+		// direct hit (main Level or sub-level hit already in main-Level coords)
 		if (level.getBlockEntity(pos) instanceof IGridHost) return pos;
 		// sub-level offset: find the sub-level containing this position, then query for the host
 		UUID sub;

@@ -45,6 +45,7 @@ public class Frame extends BaseTileEntity implements IFrame {
 	@Override
 	public void clearCache() {
 		super.clearCache();
+		if (level == null || worldPosition == null) return;
 		if (level.isClientSide || dist != 0) return;
 		int lim = SERVER_CFG.frame_range.get();
 		MutableBlockPos pos = new MutableBlockPos();
@@ -65,6 +66,7 @@ public class Frame extends BaseTileEntity implements IFrame {
 	@Override
 	public void setRemoved() {
 		super.setRemoved();
+		if (level == null || worldPosition == null) return;
 		BlockPos pos = worldPosition;
 		for (Direction d : Direction.values()) {
 			int i = getDist(d);

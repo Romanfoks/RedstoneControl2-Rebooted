@@ -9,8 +9,9 @@ import cd4017be.api.grid.*;
 import cd4017be.lib.item.DocumentedItem;
 import cd4017be.lib.text.TooltipUtil;
 import cd4017be.rs_ctr2.api.IProbeInfo;
-import cd4017be.rs_ctr2.integration.SableProbeCompat;
-import cd4017be.rs_ctr2.integration.SableProbeCompat.Target;
+// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
+// import cd4017be.rs_ctr2.integration.SableProbeCompat;
+// import cd4017be.rs_ctr2.integration.SableProbeCompat.Target;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -25,6 +26,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.Level;
 import net.minecraft.nbt.Tag;
+
+import cd4017be.lib.Lib;
 
 /** @author CD4017BE */
 public class SignalProbeItem extends DocumentedItem implements IGridItem {
@@ -48,40 +51,56 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 	public InteractionResult onInteract(
 		IGridHost grid, ItemStack stack, Player player, InteractionHand hand, BlockHitResult hit
 	) {
+		long start = System.nanoTime();
+		Lib.LOG.info("[SignalProbeItem] onInteract START hand={} hit={} pos={}", hand, hit, hit.getBlockPos());
 		if (hand == null) return InteractionResult.PASS;
 		int pos = IGridHost.target(hit, false);
 		if (pos < 0) return InteractionResult.PASS;
-		if (player.level().isClientSide) return InteractionResult.CONSUME;
+		if (player.level().isClientSide) {
+			Lib.LOG.debug("[SignalProbeItem] onInteract: clientSide early return time={}ms", (System.nanoTime() - start) / 1_000_000);
+			return InteractionResult.CONSUME;
+		}
 		
 		CompoundTag nbt = cd4017be.lib.util.ItemFluidUtil.createTag(stack);
 		nbt.putByte("gp", (byte)pos);
 		BlockEntity host = grid instanceof BlockEntity ? (BlockEntity)grid : null;
 		BlockPos targetPos = host != null ? host.getBlockPos() : hit.getBlockPos();
-		UUID sub = SableProbeCompat.detect(player.level(), hit.getBlockPos(), host);
-		if (sub != null) {
-			// BlockEntity.getBlockPos() is already in main-Level (plot-offset) coordinates.
-			nbt.putUUID("sp", sub);
-			nbt.putLong("bp", targetPos.asLong());
-		} else {
+		
+				// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
+		// UUID sub = SableProbeCompat.detect(player.level(), hit.getBlockPos(), host);
+		UUID sub = null;
+		// if (sub != null) {
+		// 	nbt.putUUID("sp", sub);
+		// 	nbt.putLong("bp", targetPos.asLong());
+		// } else {
 			nbt.remove("sp");
 			nbt.putLong("bp", hit.getBlockPos().asLong());
-		}
+		// }
 		cd4017be.lib.util.ItemFluidUtil.setTag(stack, nbt);
+		Lib.LOG.info("[SignalProbeItem] onInteract END time={}ms", (System.nanoTime() - start) / 1_000_000);
 		return InteractionResult.SUCCESS;
 	}
 
 	@SuppressWarnings("resource")
 	@Override
 	public InteractionResult useOn(UseOnContext use) {
-		if (use.getLevel().isClientSide) return InteractionResult.CONSUME;
+		long start = System.nanoTime();
+		Lib.LOG.info("[SignalProbeItem] useOn START pos={}", use.getClickedPos());
+		if (use.getLevel().isClientSide) {
+			Lib.LOG.debug("[SignalProbeItem] useOn: clientSide early return");
+			return InteractionResult.CONSUME;
+		}
 		CompoundTag nbt = cd4017be.lib.util.ItemFluidUtil.createTag(use.getItemInHand());
 		nbt.putByte("gp", (byte)-1);
-		UUID sub = SableProbeCompat.detect(use.getLevel(), use.getClickedPos(),
-			use.getLevel().getBlockEntity(use.getClickedPos()));
-		if (sub != null) nbt.putUUID("sp", sub);
-		else nbt.remove("sp");
+		// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
+		// UUID sub = SableProbeCompat.detect(use.getLevel(), use.getClickedPos(),
+		// 	use.getLevel().getBlockEntity(use.getClickedPos()));
+		// if (sub != null) nbt.putUUID("sp", sub);
+		// else nbt.remove("sp");
+		nbt.remove("sp");
 		nbt.putLong("bp", use.getClickedPos().asLong());
 		cd4017be.lib.util.ItemFluidUtil.setTag(use.getItemInHand(), nbt);
+		Lib.LOG.info("[SignalProbeItem] useOn END pos={} time={}ms", use.getClickedPos(), (System.nanoTime() - start) / 1_000_000);
 		return InteractionResult.SUCCESS;
 	}
 
@@ -90,22 +109,25 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		ItemStack stack, Level world, Entity entity, int slot, boolean sel
 	) {
 		if(world.isClientSide) return;
+		long start = System.nanoTime();
+		Lib.LOG.debug("[SignalProbeItem] inventoryTick START slot={}", slot);
 		CompoundTag old = cd4017be.lib.util.ItemFluidUtil.createTag(stack);
 		CompoundTag nbt = old.copy();
-		UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
+		// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
+		// UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));
 		byte gp = nbt.getByte("gp");
-		Target target = null;
+		// Target target = null;
 		// Avoid SableProbeCompat.query on server side to prevent chunk generation crashes
-		if (sub != null && world.isClientSide) {
-			try {
-				target = SableProbeCompat.query(world, sub, pos, gp >= 0);
-			} catch (Throwable e) {
-				target = null;
-			}
-		}
-		if (sub != null && target == null) return;
-		if (sub == null && !pos.closerThan(entity.blockPosition(), 8)) {
+		// if (sub != null && world.isClientSide) {
+		// 	Lib.LOG.warn("[SignalProbeItem] inventoryTick: sub != null on server side! sub={}", sub);
+		// }
+		// if (sub != null && target == null) {
+		// 	Lib.LOG.debug("[SignalProbeItem] inventoryTick: no target for sub={}", sub);
+		// 	return;
+		// }
+		if (!pos.closerThan(entity.blockPosition(), 8)) {
+			Lib.LOG.debug("[SignalProbeItem] inventoryTick: too far pos={} entity={}", pos, entity.blockPosition());
 			nbt.remove("ports");
 			nbt.remove("info");
 			if (!nbt.equals(old))
@@ -115,7 +137,7 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		// Always re-read current part state so NBT stays in sync with world.
 		// No distance check — the probe visual now always reads from world
 		// (drawDisplay), but keeping NBT updated is good for other consumers.
-		BlockEntity te = target != null ? target.entity : world.getBlockEntity(pos);
+		BlockEntity te = world.getBlockEntity(pos);
 		if (gp >= 0 && te instanceof IGridHost) {
 			IGridHost host = (IGridHost)te;
 			long m = 1L << gp;
@@ -133,22 +155,30 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 		//so changed data must be written back to the stack explicitly.
 		if (!nbt.equals(old))
 			cd4017be.lib.util.ItemFluidUtil.setTag(stack, nbt);
+		Lib.LOG.debug("[SignalProbeItem] inventoryTick END time={}ms", (System.nanoTime() - start) / 1_000_000);
 	}
 
 	public static void packInfo(CompoundTag nbt, Level world) {
-		if (nbt == null || !nbt.contains("bp")) return;
-		UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
+		long start = System.nanoTime();
+		if (nbt == null || !nbt.contains("bp")) {
+			Lib.LOG.debug("[SignalProbeItem.packInfo] nbt null or no bp");
+			return;
+		}
+		// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
+		// UUID sub = nbt.hasUUID("sp") ? nbt.getUUID("sp") : null;
 		BlockPos pos = BlockPos.of(nbt.getLong("bp"));
 		byte gp = nbt.getByte("gp");
-		Target target = null;
-		if (sub != null && world.isClientSide) {
-			try {
-				target = SableProbeCompat.query(world, sub, pos, gp >= 0);
-			} catch (Throwable e) {
-				target = null;
-			}
-		}
-		BlockEntity te = target != null ? target.entity : world.getBlockEntity(pos);
+		Lib.LOG.debug("[SignalProbeItem.packInfo] world START pos={} gp={}", pos, gp);
+		// Target target = null;
+		// if (sub != null && world.isClientSide) {
+		// 	try {
+		// 		target = SableProbeCompat.query(world, sub, pos, gp >= 0);
+		// 	} catch (Throwable e) {
+		// 		Lib.LOG.error("[SignalProbeItem.packInfo] SableProbeCompat.query ERROR", e);
+		// 		target = null;
+		// 	}
+		// }
+		BlockEntity te = world.getBlockEntity(pos);
 		Object info = te;
 		if (gp >= 0 && te instanceof IGridHost) {
 			long m = 1L << gp;
@@ -156,25 +186,33 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 			if (part != null) info = part;
 		}
 		packInfo(nbt, info);
+		Lib.LOG.debug("[SignalProbeItem.packInfo] world END time={}ms", (System.nanoTime() - start) / 1_000_000);
 	}
 
 	public static void packInfo(CompoundTag nbt, Object info) {
+		long start = System.nanoTime();
 		//ports:
-		if (info instanceof IGridPortHolder)
+		if (info instanceof IGridPortHolder) {
+			Lib.LOG.debug("[SignalProbeItem.packInfo] IGridPortHolder");
 			nbt.put("ports", ((IGridPortHolder)info).extPorts().serializeNBT(net.minecraft.core.RegistryAccess.EMPTY));
-		else if (info instanceof GridPart) {
+		} else if (info instanceof GridPart) {
+			Lib.LOG.debug("[SignalProbeItem.packInfo] GridPart ports={}", ((GridPart)info).ports.length);
 			short[] ports = ((GridPart)info).ports;
 			int[] arr = new int[ports.length];
 			for (int i = 0; i < ports.length; i++)
 				arr[i] = ports[i] & 0xffff
 				| (((GridPart)info).isMaster(i) ? 0x90000000 : 0x10000000);
 			nbt.putIntArray("ports", arr);
-		} else nbt.putIntArray("ports", ArrayUtils.EMPTY_INT_ARRAY);
+		} else {
+			Lib.LOG.debug("[SignalProbeItem.packInfo] other info type: {}", info != null ? info.getClass().getName() : "null");
+			nbt.putIntArray("ports", ArrayUtils.EMPTY_INT_ARRAY);
+		}
 		//info:
 		Object[] args = info instanceof IProbeInfo ?
 			((IProbeInfo)info).stateInfo() : null;
 		if (args == null || args.length < 1) {
 			nbt.remove("info");
+			Lib.LOG.debug("[SignalProbeItem.packInfo] no info args");
 			return;
 		}
 		CompoundTag tag = new CompoundTag();
@@ -193,6 +231,7 @@ public class SignalProbeItem extends DocumentedItem implements IGridItem {
 			else tag.putString(key, Objects.toString(o));
 		}
 		nbt.put("info", tag);
+		Lib.LOG.debug("[SignalProbeItem.packInfo] END time={}ms args={}", (System.nanoTime() - start) / 1_000_000, args.length);
 	}
 
 	public static int[] readPorts(CompoundTag nbt) {

@@ -7,10 +7,13 @@ import cd4017be.lib.network.Sync;
 import cd4017be.lib.part.OrientedPart;
 import cd4017be.lib.util.Orientation;
 import cd4017be.rs_ctr2.api.IProbeInfo;
-import cd4017be.rs_ctr2.integration.SableProbeCompat;
+// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
+// import cd4017be.rs_ctr2.integration.SableProbeCompat;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.neoforged.fml.ModList;
+
+import cd4017be.lib.Lib;
 
 /**
  * Gyroscope microblock: reads its own orientation as tilt angles (pitch, roll, yaw).
@@ -35,27 +38,36 @@ public class Gyro extends OrientedPart implements ISignalReceiver, IProbeInfo {
 		setPort(1, pos, Direction.EAST, ISignalReceiver.TYPE_ID);
 		setPort(2, pos, Direction.SOUTH, ISignalReceiver.TYPE_ID);
 		updateAngles();
+		Lib.LOG.info("[Gyro] set pos={} orient={} bounds={}", pos, orient, this.bounds);
 	}
 
 	@Override
 	protected void onAxisRotate(int o, int steps, Direction axis, int dx, int dy, int dz) {
 		super.onAxisRotate(o, steps, axis, dx, dy, dz);
 		updateAngles();
+		Lib.LOG.info("[Gyro] onAxisRotate axis={} steps={} pitch={} roll={} yaw={}", axis, steps, pitch, roll, yaw);
 	}
 
 	private void updateAngles() {
+		long start = System.nanoTime();
+		// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
 		// Prefer the rotation of the whole Sable construction (sub-level) this microblock is part of,
 		// measured from the center of the construction's logical pose.
-		if (host != null && ModList.get().isLoaded("sable")) {
-			int[] rot = SableProbeCompat.constructionRotation(host.world(), host.pos());
-			if (rot != null) {
-				yaw = rot[0];
-				pitch = rot[1];
-				roll = rot[2];
-				return;
-			}
-		}
+		// if (host != null && ModList.get().isLoaded("sable")) {
+		// 	Lib.LOG.debug("[Gyro] updateAngles: Sable loaded, host={}", host);
+		// 	int[] rot = SableProbeCompat.constructionRotation(host.world(), host.pos());
+		// 	if (rot != null) {
+		// 		yaw = rot[0];
+		// 		pitch = rot[1];
+		// 		roll = rot[2];
+		// 		Lib.LOG.info("[Gyro] updateAngles: Sable rotation yaw={} pitch={} roll={} time={}ms", 
+		// 			yaw, pitch, roll, (System.nanoTime() - start) / 1_000_000);
+		// 		return;
+		// 	}
+		// 	Lib.LOG.warn("[Gyro] updateAngles: SableProbeCompat.constructionRotation returned null");
+		// }
 		// Fallback: microblock's own orientation
+		Lib.LOG.debug("[Gyro] updateAngles: using fallback orientation");
 		Direction u = orient.u;
 		Direction b = orient.b;
 		Direction r = orient.r;
@@ -98,6 +110,8 @@ public class Gyro extends OrientedPart implements ISignalReceiver, IProbeInfo {
 			default: roll = 270; break; // WEST
 			}
 		}
+		Lib.LOG.info("[Gyro] updateAngles END pitch={} roll={} yaw={} time={}ms", 
+			pitch, roll, yaw, (System.nanoTime() - start) / 1_000_000);
 	}
 
 	@Override

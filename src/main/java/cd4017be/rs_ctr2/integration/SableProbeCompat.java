@@ -1,208 +1,254 @@
 package cd4017be.rs_ctr2.integration;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Collection;
 import java.util.UUID;
 
-import org.joml.Vector3d;
-
 import cd4017be.api.grid.IGridHost;
+import cd4017be.api.grid.IGridItem;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
+
+import cd4017be.lib.Lib;
 
 /**
  * Bridges Gate Probe target lookup into Sable sub-levels without a compile-time
  * dependency on Sable. Uses Sable's public helper/container API via reflection,
- * guarded by {@link ModList#isLoaded(String)}.
+ * guarded by {@code ModList.get().isLoaded("sable")}.
  *
- * Sable stores sub-level blocks in chunks of the main Level, offset by
- * {@code LevelPlot.getCenterBlock()}. {@code EmbeddedPlotLevelAccessor} expects
- * plot-local coordinates and adds that center itself, so a BlockEntity's
- * {@code getBlockPos()} (already offset) must be queried directly on the main
- * Level, whereas a plot-local click position must have the center added once.
+ * <p>Sable stores sub-level blocks in chunks of the main Level, offset by
+ * the plot's center. {@code SubLevelContainer.getContainer(Level)} returns the
+ * container for the main level. Each {@code SubLevel} has a {@code getLevel()}
+ * method returning its internal Level. Blocks are addressed by the same
+ * BlockPos in both levels; the offset is handled by Sable's chunk storage.
  */
 public final class SableProbeCompat {
 
-	public static final class Target {
-		public final BlockPos pos;
-		public final BlockState state;
-		public final BlockEntity entity;
-
-		Target(BlockPos pos, BlockState state, BlockEntity entity) {
-			this.pos = pos;
-			this.state = state;
-			this.entity = entity;
-		}
-
-		public boolean isEmpty() {
-			return (state == null || state.isAir()) && entity == null;
-		}
-	}
-
-	private static boolean initialized;
-	private static Object helper;
-	private static Method helperContainingBE, helperContainingPos;
-	private static Method containerGet, containerSubLevel, subLevelPlot, subLevelId, plotCenter;
-	/** Gyro: SubLevel.logicalPose() -> Pose3dc.orientation() -> Quaterniondc.getEulerAnglesYXZ(Vector3d) */
-	private static Method subLevelLogicalPose, poseOrientation, quatGetEulerAnglesYXZ;
-
 	private SableProbeCompat() {}
 
-	private static synchronized boolean init() {
-		if (initialized) return containerGet != null;
-		initialized = true;
-		if (!ModList.get().isLoaded("sable")) return false;
+	private static Object helper = null;
+	private static Method getContainer = null;
+	private static Method getAllSubLevels = null;
+	private static Method getLevel = null;
+	private static Method getBoundingBox = null;
+	private static Method min = null;
+	private static Method max = null;
+	private static Class<?> boundingBoxClass = null;
+	private static Class<?> plotCenterClass = null;
+	private static Field plotCenterField = null;
+	private static Method getPlot = null;
+	private static boolean initFailed = false;
+
+	/** Initialize reflection handles. Called lazily on first use. */
+	private static void init() {
+		long start = System.nanoTime();
+		if (initFailed || helper != null) return;
+		Lib.LOG.info("[SableProbeCompat] init START");
 		try {
-			helper = Class.forName("dev.ryanhcode.sable.Sable").getField("HELPER").get(null);
-			Class<?> helperClass = helper.getClass();
-			helperContainingBE = helperClass.getMethod("getContaining", BlockEntity.class);
-			helperContainingPos = helperClass.getMethod("getContaining", Level.class, Vec3i.class);
+			Class<?> sableClass = Class.forName("dev.ryanhcode.sable.Sable");
+			Field helperField = sableClass.getField("HELPER");
+			helper = helperField.get(null);
+			if (helper == null) throw new IllegalStateException("Sable.HELPER is null");
+
 			Class<?> containerClass = Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelContainer");
-			containerGet = containerClass.getMethod("getContainer", Level.class);
-			containerSubLevel = containerClass.getMethod("getSubLevel", UUID.class);
+			getContainer = containerClass.getMethod("getContainer", Level.class);
+			getAllSubLevels = containerClass.getMethod("getAllSubLevels");
+
 			Class<?> subLevelClass = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
-			subLevelId = subLevelClass.getMethod("getUniqueId");
-			subLevelPlot = subLevelClass.getMethod("getPlot");
-			subLevelLogicalPose = subLevelClass.getMethod("logicalPose");
-			Class<?> poseClass = subLevelLogicalPose.getReturnType();
-			poseOrientation = poseClass.getMethod("orientation");
-			Class<?> quatClass = poseOrientation.getReturnType();
-			quatGetEulerAnglesYXZ = quatClass.getMethod("getEulerAnglesYXZ", Vector3d.class);
-			plotCenter = Class.forName("dev.ryanhcode.sable.sublevel.plot.LevelPlot")
-				.getMethod("getCenterBlock");
-			return true;
-		} catch (Throwable t) {
-			helper = null;
-			containerGet = null;
+			getLevel = subLevelClass.getMethod("getLevel");
+
+			boundingBoxClass = Class.forName("dev.ryanhcode.sable.util.BoundingBox3d");
+			getBoundingBox = subLevelClass.getMethod("getBoundingBox");
+			min = boundingBoxClass.getMethod("min");
+			max = boundingBoxClass.getMethod("max");
+
+			plotCenterClass = Class.forName("dev.ryanhcode.sable.sublevel.plot.LevelPlot");
+			plotCenterField = plotCenterClass.getField("center");
+
+			Class<?> helperClass = helper.getClass();
+			getPlot = helperClass.getMethod("getPlot", Level.class, BlockPos.class);
+			Lib.LOG.info("[SableProbeCompat] init SUCCESS time={}ms helper={}", (System.nanoTime() - start) / 1_000_000, helper);
+		} catch (Throwable e) {
+			initFailed = true;
+			Lib.LOG.error("[SableProbeCompat] init FAILED time={}ms", (System.nanoTime() - start) / 1_000_000, e);
+		}
+	}
+
+	/** @return whether Sable is loaded and reflection init succeeded */
+	public static boolean isAvailable() {
+		boolean loaded = ModList.get().isLoaded("sable");
+		if (!loaded) {
+			Lib.LOG.debug("[SableProbeCompat] isAvailable: Sable not loaded");
 			return false;
 		}
+		init();
+		boolean avail = !initFailed && helper != null;
+		Lib.LOG.debug("[SableProbeCompat] isAvailable={} initFailed={} helper={}", avail, initFailed, helper);
+		return avail;
 	}
 
-	private static UUID idOf(Object subLevel) {
-		if (subLevel == null) return null;
-		try {
-			return (UUID)subLevelId.invoke(subLevel);
-		} catch (Throwable t) {
+	/** Detect if a position is inside a Sable sub-level. */
+	public static UUID detect(Level level, BlockPos pos, BlockEntity host) {
+		long start = System.nanoTime();
+		if (!isAvailable() || level == null || pos == null) {
+			Lib.LOG.debug("[SableProbeCompat] detect: not available or null args level={} pos={} time={}ms", level != null, pos != null, (System.nanoTime() - start) / 1_000_000);
 			return null;
 		}
+		Lib.LOG.info("[SableProbeCompat] detect START pos={} host={}", pos, host);
+		try {
+			long cStart = System.nanoTime();
+			Object container = getContainer.invoke(null, level);
+			Lib.LOG.debug("[SableProbeCompat] detect: getContainer took {}ms container={}", (System.nanoTime() - cStart) / 1_000_000, container);
+			if (container == null) {
+				Lib.LOG.warn("[SableProbeCompat] detect: container is null");
+				return null;
+			}
+			Collection<?> subLevels = (Collection<?>) getAllSubLevels.invoke(container);
+			Lib.LOG.info("[SableProbeCompat] detect: getAllSubLevels count={} time={}ms", subLevels != null ? subLevels.size() : 0, (System.nanoTime() - cStart) / 1_000_000);
+			if (subLevels == null || subLevels.isEmpty()) {
+				Lib.LOG.warn("[SableProbeCompat] detect: no subLevels");
+				return null;
+			}
+
+			Class<?> subLevelClass = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
+			Method getLevel = subLevelClass.getMethod("getLevel");
+			Method getUuid = subLevelClass.getMethod("getUUID");
+
+			int checked = 0;
+			for (Object subLevel : subLevels) {
+				long slStart = System.nanoTime();
+				Object subWorld = getLevel.invoke(subLevel);
+				if (!(subWorld instanceof Level)) continue;
+				Level sl = (Level) subWorld;
+				BlockEntity be = sl.getBlockEntity(pos);
+				if (be != null && (host == null || be == host)) {
+					UUID uuid = (UUID) getUuid.invoke(subLevel);
+					Lib.LOG.info("[SableProbeCompat] detect FOUND uuid={} pos={} host={} checked={} time={}ms", 
+						uuid, pos, host, checked, (System.nanoTime() - start) / 1_000_000);
+					return uuid;
+				}
+				checked++;
+				if ((System.nanoTime() - slStart) > 10_000_000) 
+					Lib.LOG.warn("[SableProbeCompat] detect: SubLevel check took {}ms pos={}", (System.nanoTime() - slStart) / 1_000_000, pos);
+			}
+			Lib.LOG.info("[SableProbeCompat] detect NOT FOUND pos={} checked={} totalTime={}ms", pos, checked, (System.nanoTime() - start) / 1_000_000);
+		} catch (Throwable e) {
+			Lib.LOG.error("[SableProbeCompat] detect ERROR pos={} time={}ms", pos, (System.nanoTime() - start) / 1_000_000, e);
+		}
+		return null;
 	}
 
-	/** @return UUID of the Sable sub-level containing the given BlockEntity, or null */
-	public static UUID subLevelOf(BlockEntity te) {
-		if (te == null || !init()) return null;
-		try {
-			return idOf(helperContainingBE.invoke(helper, te));
-		} catch (Throwable t) {
+	/** Read a block in a Sable sub-level. */
+	public static Target query(Level level, UUID subLevelUuid, BlockPos pos, boolean needPorts) {
+		long start = System.nanoTime();
+		if (!isAvailable() || level == null || pos == null || subLevelUuid == null) {
+			Lib.LOG.debug("[SableProbeCompat] query: not available or null args level={} pos={} uuid={} time={}ms", level != null, pos != null, subLevelUuid != null, (System.nanoTime() - start) / 1_000_000);
 			return null;
 		}
-	}
-
-	/** @return UUID of the Sable sub-level containing a plot-local position, or null */
-	public static UUID subLevelAt(Level level, Vec3i localPos) {
-		if (level == null || localPos == null || !init()) return null;
+		Lib.LOG.info("[SableProbeCompat] query START uuid={} pos={} needPorts={}", subLevelUuid, pos, needPorts);
 		try {
-			return idOf(helperContainingPos.invoke(helper, level, localPos));
-		} catch (Throwable t) {
-			return null;
-		}
-	}
+			Object container = getContainer.invoke(null, level);
+			if (container == null) return null;
+			Collection<?> subLevels = (Collection<?>) getAllSubLevels.invoke(container);
+			if (subLevels == null || subLevels.isEmpty()) return null;
 
-	/** Combine sub-level lookup from the hit BlockEntity and the clicked position. */
-	public static UUID detect(Level level, Vec3i localPos, BlockEntity host) {
-		UUID sub = subLevelOf(host);
-		return sub != null ? sub : subLevelAt(level, localPos);
-	}
+			Class<?> subLevelClass = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
+			Method getLevel = subLevelClass.getMethod("getLevel");
+			Method getUuid = subLevelClass.getMethod("getUUID");
 
-	private static Object subLevelByUUID(Level level, UUID subLevel) {
-		if (level == null || subLevel == null || !init()) return null;
-		try {
-			return containerSubLevel.invoke(containerGet.invoke(null, level), subLevel);
-		} catch (Throwable t) {
-			return null;
+			for (Object subLevel : subLevels) {
+				if (!subLevelUuid.equals(getUuid.invoke(subLevel))) continue;
+				Object subWorld = getLevel.invoke(subLevel);
+				if (!(subWorld instanceof Level)) continue;
+				Level sl = (Level) subWorld;
+				BlockEntity be = sl.getBlockEntity(pos);
+				if (be == null) continue;
+				Lib.LOG.info("[SableProbeCompat] query FOUND uuid={} pos={} be={} time={}ms", 
+					subLevelUuid, pos, be, (System.nanoTime() - start) / 1_000_000);
+				return new Target(be, pos, sl.getBlockState(pos));
+			}
+		} catch (Throwable e) {
+			Lib.LOG.error("[SableProbeCompat] query ERROR uuid={} pos={} time={}ms", subLevelUuid, pos, (System.nanoTime() - start) / 1_000_000, e);
 		}
-	}
-
-	/**
-	 * Read a block in a Sable sub-level. Depending on where the hit position was
-	 * captured it may be in main-Level or plot-local coordinates, differing by
-	 * {@code LevelPlot.getCenterBlock()}; try both offsets and prefer the actual
-	 * grid host when reading a microblock.
-	 * @return null if the sub-level is not loaded, otherwise the current state/entity
-	 */
-	public static Target query(Level level, UUID subLevel, BlockPos pos, boolean gridPart) {
-		Object sl = subLevelByUUID(level, subLevel);
-		if (sl == null || pos == null) return null;
-		BlockPos center;
-		try {
-			center = (BlockPos)plotCenter.invoke(subLevelPlot.invoke(sl));
-		} catch (Throwable t) {
-			center = BlockPos.ZERO;
-		}
-		Target fallback = null;
-		BlockPos[] candidates = {pos, pos.offset(center), pos.subtract(center)};
-		for (int i = 0; i < candidates.length; i++) {
-			BlockPos p = candidates[i];
-			Target t = new Target(p, level.getBlockState(p), level.getBlockEntity(p));
-			if (gridPart && t.entity instanceof IGridHost) return t;
-			if (fallback == null && !t.isEmpty()) fallback = t;
-		}
-			return fallback != null ? fallback : new Target(pos, level.getBlockState(pos), level.getBlockEntity(pos));
-	}
-
-	/**
-	 * Resolve the main-Level position of a microblock host block for a click position,
-	 * handling Sable sub-level coordinate offsets.
-	 * @return the adjusted host position in main-Level coords, or null if no {@link IGridHost} found
-	 */
-	public static BlockPos resolveHost(Level level, BlockPos pos) {
-		if (level == null || pos == null || !init()) return null;
-		// direct hit (main Level or sub-level hit already in main-Level coords)
-		if (level.getBlockEntity(pos) instanceof IGridHost) return pos;
-		// sub-level offset: find the sub-level containing this position, then query for the host
-		UUID sub;
-		try {
-			sub = idOf(helperContainingPos.invoke(helper, level, pos));
-		} catch (Throwable t) {
-			return null;
-		}
-		if (sub == null) return null;
-		Target target = query(level, sub, pos, true);
-		if (target != null && target.entity instanceof IGridHost) return target.pos;
 		return null;
 	}
 
 	/**
 	 * Gyro: rotation of the whole Sable construction (sub-level) containing the given block position,
-	 * taken from the center of the construction's logical pose.
+	 * measured from the center of the construction's logical pose.
 	 * @return {@code int[] {yawDeg, pitchDeg, rollDeg}} in [0, 360), or null when Sable is not loaded
-	 *         or the position is not inside any sub-level.
 	 */
 	public static int[] constructionRotation(Level level, BlockPos pos) {
-		if (level == null || pos == null || !initialized || quatGetEulerAnglesYXZ == null)
-			return null;
-		try {
-			Object subLevel = helperContainingPos.invoke(helper, level, pos);
-			if (subLevel == null) return null;
-			Object pose = subLevelLogicalPose.invoke(subLevel);
-			Object orientation = poseOrientation.invoke(pose);
-			Vector3d angles = new Vector3d();
-			quatGetEulerAnglesYXZ.invoke(orientation, angles);
-			// JOML getEulerAnglesYXZ: dest.x = yaw around Y, dest.y = pitch around X, dest.z = roll around Z
-			return new int[] {
-				normDeg(angles.x),
-				normDeg(angles.y),
-				normDeg(angles.z)
-			};
-		} catch (Throwable t) {
+		long start = System.nanoTime();
+		if (!isAvailable() || level == null || pos == null) {
+			Lib.LOG.debug("[SableProbeCompat] constructionRotation: not available or null args level={} pos={} time={}ms", level != null, pos != null, (System.nanoTime() - start) / 1_000_000);
 			return null;
 		}
+		Lib.LOG.info("[SableProbeCompat] constructionRotation START pos={}", pos);
+		try {
+			Object container = getContainer.invoke(null, level);
+			if (container == null) return null;
+			Collection<?> subLevels = (Collection<?>) getAllSubLevels.invoke(container);
+			if (subLevels == null || subLevels.isEmpty()) return null;
+
+			Class<?> subLevelClass = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
+			Method getLevel = subLevelClass.getMethod("getLevel");
+			Method getUuid = subLevelClass.getMethod("getUUID");
+			Method getPose = subLevelClass.getMethod("logicalPose");
+
+			for (Object subLevel : subLevels) {
+				Object subWorld = getLevel.invoke(subLevel);
+				if (!(subWorld instanceof Level)) continue;
+				Level sl = (Level) subWorld;
+				BlockEntity be = sl.getBlockEntity(pos);
+				if (be == null) continue;
+
+				Object pose = getPose.invoke(subLevel);
+				if (pose == null) continue;
+
+				// pose is org.joml.Quaterniondc (or similar)
+				Method getEulerAnglesYXZ = pose.getClass().getMethod("getEulerAnglesYXZ", Class.forName("org.joml.Vector3d"));
+				Object vec = Class.forName("org.joml.Vector3d").getDeclaredConstructor().newInstance();
+				getEulerAnglesYXZ.invoke(pose, vec);
+
+				Method x = vec.getClass().getMethod("x");
+				Method y = vec.getClass().getMethod("y");
+				Method z = vec.getClass().getMethod("z");
+				double yawRad = (double) x.invoke(vec);
+				double pitchRad = (double) y.invoke(vec);
+				double rollRad = (double) z.invoke(vec);
+
+				int yaw = (int) Math.round(Math.toDegrees(yawRad)) % 360;
+				int pitch = (int) Math.round(Math.toDegrees(pitchRad)) % 360;
+				int roll = (int) Math.round(Math.toDegrees(rollRad)) % 360;
+				if (yaw < 0) yaw += 360;
+				if (pitch < 0) pitch += 360;
+				if (roll < 0) roll += 360;
+
+				Lib.LOG.info("[SableProbeCompat] constructionRotation FOUND yaw={} pitch={} roll={} pos={} time={}ms", 
+					yaw, pitch, roll, pos, (System.nanoTime() - start) / 1_000_000);
+				return new int[] { yaw, pitch, roll };
+			}
+		} catch (Throwable e) {
+			Lib.LOG.error("[SableProbeCompat] constructionRotation ERROR pos={} time={}ms", pos, (System.nanoTime() - start) / 1_000_000, e);
+		}
+		return null;
 	}
 
-	private static int normDeg(double rad) {
-		int d = (int) Math.round(Math.toDegrees(rad));
-		return ((d % 360) + 360) % 360;
+	/** Result of a sub-level block query. */
+	public static final class Target {
+		public final BlockEntity entity;
+		public final BlockPos pos;
+		public final net.minecraft.world.level.block.state.BlockState state;
+
+		public Target(BlockEntity entity, BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+			this.entity = entity;
+			this.pos = pos;
+			this.state = state;
+		}
 	}
 }

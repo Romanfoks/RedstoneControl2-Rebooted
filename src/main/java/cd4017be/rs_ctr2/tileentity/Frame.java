@@ -94,6 +94,7 @@ public class Frame extends BaseTileEntity implements IFrame {
 	}
 
 	private void updateListeners() {
+		if (level == null || worldPosition == null) return;
 		for (int i = 0; i < listeners.length; i++) {
 			long l = listeners[i];
 			if (l == 0) continue;
@@ -108,6 +109,7 @@ public class Frame extends BaseTileEntity implements IFrame {
 
 	@Override
 	public void setDist(Direction d, int i) {
+		if (level == null || worldPosition == null) return;
 		if (i > 0xff) i = 0;
 		int s = d.ordinal() * 8;
 		dist = dist & ~(0xffL << s) | (long)i << s;
@@ -168,12 +170,14 @@ public class Frame extends BaseTileEntity implements IFrame {
 
 	@Override
 	public void onLoad() {
+		if (level == null || worldPosition == null) return;
 		super.onLoad();
 		requestModelDataUpdate();
 	}
 
 	@Override
 	public ModelData getModelData() {
+		if (level == null || worldPosition == null) return ModelData.EMPTY;
 		ArrayList<PartModel> list = new ArrayList<>(6);
 		for (Direction d : Direction.values())
 			list.add(

@@ -36,7 +36,7 @@ implements IInventoryAccess, IBlockSupplier, ISignalReceiver, IGate, IProbeInfo 
 
 	public static int MAX_LEN = 256;
 
-	ImmutablePair<BlockPos, ServerLevel> block;
+	private BlockPos blockPos;
 	@Sync public BlockPos end;
 	@Sync public int len, dir;
 	@Sync(type = Enum) public Direction back = Direction.DOWN;
@@ -80,7 +80,7 @@ implements IInventoryAccess, IBlockSupplier, ISignalReceiver, IGate, IProbeInfo 
 			len = 0;
 			if (!pos.equals(worldPosition)) {
 				pos = worldPosition;
-				block = null;
+				blockPos = null;
 			}
 			return 0;
 		}
@@ -116,7 +116,7 @@ implements IInventoryAccess, IBlockSupplier, ISignalReceiver, IGate, IProbeInfo 
 
 	private void updateBlock(BlockPos pos) {
 		end = pos;
-		block = null;
+		blockPos = null;
 		tick = -1;
 	}
 
@@ -124,10 +124,10 @@ implements IInventoryAccess, IBlockSupplier, ISignalReceiver, IGate, IProbeInfo 
 	public ImmutablePair<BlockPos, ServerLevel> getBlock(int rec) {
 		if (tick != GateUpdater.TICK) {
 			tick = GateUpdater.TICK;
-			if (!level.isLoaded(end) || !ACCESS_PIPE.validSource(level.getBlockState(end))) block = null;
-			else if (block == null) block = ImmutablePair.of(end.relative(back, -1), (ServerLevel)level);
+			if (!level.isLoaded(end) || !ACCESS_PIPE.validSource(level.getBlockState(end))) blockPos = null;
+			else if (blockPos == null) blockPos = end.relative(back, -1);
 		}
-		return block;
+		return blockPos != null && level instanceof ServerLevel ? ImmutablePair.of(blockPos, (ServerLevel)level) : null;
 	}
 
 	@Override

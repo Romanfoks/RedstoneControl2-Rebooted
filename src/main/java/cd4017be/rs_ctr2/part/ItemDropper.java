@@ -30,7 +30,7 @@ public class ItemDropper extends OrientedPart
 implements IInventoryAccess, IBlockSupplier, IProbeInfo {
 
 	protected IBlockSupplier block = this;
-	protected ImmutablePair<BlockPos, ServerLevel> last;
+	private BlockPos lastPos;
 	float y;
 
 	public ItemDropper() {
@@ -61,7 +61,7 @@ implements IInventoryAccess, IBlockSupplier, IProbeInfo {
 	public void setHandler(int port, Object handler) {
 		if (port == 0) {
 			block = IBlockSupplier.of(handler, this);
-			last = null;
+			lastPos = null;
 		}
 	}
 
@@ -118,8 +118,8 @@ implements IInventoryAccess, IBlockSupplier, IProbeInfo {
 
 	@Override
 	public ImmutablePair<BlockPos, ServerLevel> getBlock(int rec) {
-		return last != null ? last
-		: onEdge() ? new ImmutablePair<>(
+		return lastPos != null && host != null ? ImmutablePair.of(lastPos, (ServerLevel)host.world())
+		: onEdge() && host != null ? new ImmutablePair<>(
 			host.pos().relative(orient.b, -1),
 			(ServerLevel)host.world()
 		) : null;

@@ -7,6 +7,8 @@ import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction
 import static net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE;
 import java.util.function.*;
 
+import org.apache.commons.lang3.tuple.ImmutablePair;
+
 import cd4017be.api.grid.port.IBlockSupplier;
 import cd4017be.api.grid.port.IFluidAccess;
 import cd4017be.lib.network.Sync;
@@ -16,6 +18,8 @@ import cd4017be.rs_ctr2.api.IProbeInfo;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.item.Item;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.EntityCapability;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -63,8 +67,9 @@ implements IFluidAccess, IProbeInfo {
 				inspector.accept(inv.getFluidInTank(i), inv.getTankCapacity(i));
 			return;
 		}
-		if (last == null) return;
-		FluidState state = last.right.getFluidState(last.left);
+		ImmutablePair<BlockPos, ServerLevel> b = block.getBlock();
+		if (b == null) return;
+		FluidState state = b.right.getFluidState(b.left);
 		inspector.accept(
 			!state.isSource() ? FluidStack.EMPTY
 				: new FluidStack(state.getType(), BUCKET_VOLUME),
@@ -90,8 +95,9 @@ implements IFluidAccess, IProbeInfo {
 		IFluidHandler inv = get(null);
 		//drain block
 		if (inv == null) {
-			if (amount < BUCKET_VOLUME || last == null) return 0;
-			stack = ItemFluidUtil.drainFluid(last.right, last.left, filter);
+			ImmutablePair<BlockPos, ServerLevel> b = block.getBlock();
+			if (amount < BUCKET_VOLUME || b == null) return 0;
+			stack = ItemFluidUtil.drainFluid(b.right, b.left, filter);
 			if (stack.isEmpty()) return 0;
 			int i = target.applyAsInt(stack);
 			if (i < stack.getAmount())
@@ -124,7 +130,9 @@ implements IFluidAccess, IProbeInfo {
 		int m = remainder.isFluidEqual(stack) ? remainder.getAmount() : 0;
 		(stack = stack.copy()).grow(m);
 		if (stack.getAmount() < BUCKET_VOLUME) return 0;
-		if (!placeFluid(last.right, last.left, stack)) return 0;
+		ImmutablePair<BlockPos, ServerLevel> b = block.getBlock();
+		if (b == null) return 0;
+		if (!placeFluid(b.right, b.left, stack)) return 0;
 		if (m > 0) remainder = FluidStack.EMPTY;
 		return BUCKET_VOLUME - m;
 	}

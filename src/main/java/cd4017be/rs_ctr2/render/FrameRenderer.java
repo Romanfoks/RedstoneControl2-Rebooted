@@ -44,8 +44,9 @@ public class FrameRenderer implements BlockEntityRenderer<FrameController> {
 			}
 			cube(ms.last(), vb, 0xffbfbf00, te.missing == 0 ? 0xff00ff00 : 0xff0000ff, b);
 		}
-		if (te.block != null) {
-			pos = te.block.left.subtract(pos);
+		BlockPos blockPos = te.getBlockPos();
+		if (blockPos != null) {
+			pos = blockPos.subtract(pos);
 			int[] b = new int[9];
 			b[2] = (b[1] = b[0] = pos.getX()) + 1;
 			b[5] = (b[4] = b[3] = pos.getY()) + 1;

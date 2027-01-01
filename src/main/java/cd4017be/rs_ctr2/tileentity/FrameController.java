@@ -40,7 +40,7 @@ public class FrameController extends Machine
 implements IFrameOperator, IBlockSupplier, IGate, IProbeInfo, ITEInteract {
 
 	public final int[] region = new int[9];
-	public ImmutablePair<BlockPos, ServerLevel> block;
+	private BlockPos blockPos;
 	@Sync(to = ALL)
 	public int frames, missing;
 	@Sync public int dx, dy, dz;
@@ -76,21 +76,22 @@ implements IFrameOperator, IBlockSupplier, IGate, IProbeInfo, ITEInteract {
 		active = false;
 		if (unloaded) return false;
 		if (missing < 0) updateFrame();
-		block: {
-			block = null;
-			if (missing != 0) break block;
+		blockPos = null;
+		if (missing != 0) {}
+		else {
 			int by = region[4] + dy;
-			if (by < region[3] || by > region[5]) break block;
-			int bx = region[1], bz = region[7];
-			switch(orientation()) {
-			default:  bx += dx; bz += dz; break;
-			case N12: bx -= dx; bz -= dz; break;
-			case E12: bx += dz; bz -= dx; break;
-			case W12: bx -= dz; bz += dx; break;
+			if (by >= region[3] && by <= region[5]) {
+				int bx = region[1], bz = region[7];
+				switch(orientation()) {
+				default:  bx += dx; bz += dz; break;
+				case N12: bx -= dx; bz -= dz; break;
+				case E12: bx += dz; bz -= dx; break;
+				case W12: bx -= dz; bz += dx; break;
+				}
+				if (bx >= region[0] && bx <= region[2] && bz >= region[6] && bz <= region[8]) {
+					blockPos = new BlockPos(bx, by, bz);
+				}
 			}
-			if (bx < region[0] || bx > region[2]) break block;
-			if (bz < region[6] || bz > region[8]) break block;
-			block = ImmutablePair.of(new BlockPos(bx, by, bz), (ServerLevel)level);
 		}
 		clientDirty(false);
 		return false;
@@ -98,7 +99,11 @@ implements IFrameOperator, IBlockSupplier, IGate, IProbeInfo, ITEInteract {
 
 	@Override
 	public ImmutablePair<BlockPos, ServerLevel> getBlock(int rec) {
-		return block;
+		return blockPos != null && level instanceof ServerLevel ? ImmutablePair.of(blockPos, (ServerLevel)level) : null;
+	}
+
+	public BlockPos getBlockPos() {
+		return blockPos;
 	}
 
 	@Override
@@ -153,8 +158,8 @@ implements IFrameOperator, IBlockSupplier, IGate, IProbeInfo, ITEInteract {
 	@Override
 	public void storeState(CompoundTag nbt, int mode) {
 		nbt.putIntArray("region", region);
-		if (block != null)
-			nbt.putLong("block", block.left.asLong());
+		if (blockPos != null)
+			nbt.putLong("block", blockPos.asLong());
 		super.storeState(nbt, mode);
 	}
 
@@ -162,15 +167,14 @@ implements IFrameOperator, IBlockSupplier, IGate, IProbeInfo, ITEInteract {
 	public void loadState(CompoundTag nbt, int mode) {
 		int[] arr = nbt.getIntArray("region");
 		System.arraycopy(arr, 0, region, 0, Math.min(9, arr.length));
-		block = nbt.contains("block", Tag.TAG_LONG)
-			? ImmutablePair.of(BlockPos.of(nbt.getLong("block")), null) : null;
+		blockPos = nbt.contains("block", Tag.TAG_LONG)
+			? BlockPos.of(nbt.getLong("block")) : null;
 		super.loadState(nbt, mode);
 	}
 
 	@Override
 	public void onLoad() {
-		if (level instanceof ServerLevel && block != null)
-			block = ImmutablePair.of(block.left, (ServerLevel)level);
+		// blockPos is already set from loadState; ServerLevel is retrieved from level in getBlock()
 		if (active && !level.isClientSide)
 			GATE_UPDATER.add(this);
 		super.onLoad();

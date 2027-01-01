@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 /**@author CD4017BE */
 public class BlockIO extends OrientedPart implements IBlockSupplier, IProbeInfo {
 
-	private ImmutablePair<BlockPos, ServerLevel> block;
+	private BlockPos blockPos;
 
 	public BlockIO() {
 		super(1);
@@ -50,16 +50,13 @@ public class BlockIO extends OrientedPart implements IBlockSupplier, IProbeInfo 
 
 	@Override
 	public GridPart setHost(IGridHost host) {
-		block = host != null && onEdge() ? ImmutablePair.of(
-			host.pos().relative(orient.b, -1),
-			(ServerLevel)host.world()
-		) : null;
+		blockPos = host != null && onEdge() ? host.pos().relative(orient.b, -1) : null;
 		return super.setHost(host);
 	}
 
 	@Override
 	public ImmutablePair<BlockPos, ServerLevel> getBlock(int rec) {
-		return block;
+		return blockPos != null && host != null ? ImmutablePair.of(blockPos, (ServerLevel)host.world()) : null;
 	}
 
 	@Override

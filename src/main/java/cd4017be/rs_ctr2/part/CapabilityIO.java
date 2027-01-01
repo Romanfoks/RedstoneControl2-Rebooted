@@ -3,7 +3,6 @@ package cd4017be.rs_ctr2.part;
 import static cd4017be.lib.tick.GateUpdater.TICK;
 
 import java.util.Objects;
-import java.util.Optional;
 
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
@@ -24,7 +23,7 @@ import net.neoforged.neoforge.capabilities.EntityCapability;
 public abstract class CapabilityIO<T> extends OrientedPart implements IBlockSupplier {
 
 	protected IBlockSupplier block = this;
-	protected ImmutablePair<BlockPos, ServerLevel> last;
+	private BlockPos lastPos;
 	T cap;
 	protected int t, exp;
 
@@ -45,7 +44,7 @@ public abstract class CapabilityIO<T> extends OrientedPart implements IBlockSupp
 	public void setHandler(int port, Object handler) {
 		if (port == 0) {
 			block = IBlockSupplier.of(handler, this);
-			last = null;
+			lastPos = null;
 		}
 	}
 
@@ -57,14 +56,20 @@ public abstract class CapabilityIO<T> extends OrientedPart implements IBlockSupp
 	@Override
 	public GridPart setHost(IGridHost host) {
 		cap = null;
+		lastPos = null;
 		return super.setHost(host);
 	}
 
 	protected T get(T fallback) {
+		ImmutablePair<BlockPos, ServerLevel> current = block.getBlock();
+		BlockPos currentPos = current != null ? current.left : null;
 		if (t != TICK && !(
-			Objects.equals(last, last = block.getBlock())
+			Objects.equals(lastPos, currentPos)
 			&& TICK < exp && cap != null
-		)) cap = getCap(last);
+		)) {
+			lastPos = currentPos;
+			cap = getCap(current);
+		}
 		return cap != null ? cap : fallback;
 	}
 
@@ -94,8 +99,8 @@ public abstract class CapabilityIO<T> extends OrientedPart implements IBlockSupp
 
 	@Override
 	public ImmutablePair<BlockPos, ServerLevel> getBlock(int rec) {
-		return last != null ? last
-		: onEdge() ? new ImmutablePair<>(
+		return lastPos != null && host != null ? ImmutablePair.of(lastPos, (ServerLevel)host.world())
+		: onEdge() && host != null ? new ImmutablePair<>(
 			host.pos().relative(orient.b, -1),
 			(ServerLevel)host.world()
 		) : null;

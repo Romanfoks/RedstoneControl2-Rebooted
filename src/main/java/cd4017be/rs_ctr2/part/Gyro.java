@@ -7,8 +7,7 @@ import cd4017be.lib.network.Sync;
 import cd4017be.lib.part.OrientedPart;
 import cd4017be.lib.util.Orientation;
 import cd4017be.rs_ctr2.api.IProbeInfo;
-// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
-// import cd4017be.rs_ctr2.integration.SableProbeCompat;
+import cd4017be.rs_ctr2.integration.SableProbeCompat;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.neoforged.fml.ModList;
@@ -50,22 +49,21 @@ public class Gyro extends OrientedPart implements ISignalReceiver, IProbeInfo {
 
 	private void updateAngles() {
 		long start = System.nanoTime();
-		// SableProbeCompat disabled due to Sable 2.0.7 mixin crash
 		// Prefer the rotation of the whole Sable construction (sub-level) this microblock is part of,
 		// measured from the center of the construction's logical pose.
-		// if (host != null && ModList.get().isLoaded("sable")) {
-		// 	Lib.LOG.debug("[Gyro] updateAngles: Sable loaded, host={}", host);
-		// 	int[] rot = SableProbeCompat.constructionRotation(host.world(), host.pos());
-		// 	if (rot != null) {
-		// 		yaw = rot[0];
-		// 		pitch = rot[1];
-		// 		roll = rot[2];
-		// 		Lib.LOG.info("[Gyro] updateAngles: Sable rotation yaw={} pitch={} roll={} time={}ms", 
-		// 			yaw, pitch, roll, (System.nanoTime() - start) / 1_000_000);
-		// 		return;
-		// 	}
-		// 	Lib.LOG.warn("[Gyro] updateAngles: SableProbeCompat.constructionRotation returned null");
-		// }
+		if (host != null && ModList.get().isLoaded("sable")) {
+			Lib.LOG.debug("[Gyro] updateAngles: Sable loaded, host={}", host);
+			int[] rot = SableProbeCompat.constructionRotation(host.world(), host.pos());
+			if (rot != null) {
+				yaw = rot[0];
+				pitch = rot[1];
+				roll = rot[2];
+				Lib.LOG.info("[Gyro] updateAngles: Sable rotation yaw={} pitch={} roll={} time={}ms", 
+					yaw, pitch, roll, (System.nanoTime() - start) / 1_000_000);
+				return;
+			}
+			Lib.LOG.warn("[Gyro] updateAngles: SableProbeCompat.constructionRotation returned null");
+		}
 		// Fallback: microblock's own orientation
 		Lib.LOG.debug("[Gyro] updateAngles: using fallback orientation");
 		Direction u = orient.u;

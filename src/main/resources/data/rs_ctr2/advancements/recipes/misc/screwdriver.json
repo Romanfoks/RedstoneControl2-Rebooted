@@ -1,0 +1,14 @@
+{
+	"parent": "minecraft:recipes/root",
+	"rewards": { "recipes": [ "rs_ctr2:screwdriver" ] },
+	"criteria": {
+		"has_iron_ingot": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [ { "item": "minecraft:iron_ingot" } ] }
+		},
+		"has_stick": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [ { "item": "minecraft:stick" } ] }
+		}
+	}
+}

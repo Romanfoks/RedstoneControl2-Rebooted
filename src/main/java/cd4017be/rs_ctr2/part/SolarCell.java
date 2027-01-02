@@ -62,7 +62,9 @@ public class SolarCell extends MultiBlock<SolarCell> implements ISlowTickable {
 	public SolarCell setHost(IGridHost host) {
 		super.setHost(host);
 		if (host == null || active) return this;
-		var dt = host.world().dimensionType();
+		Level world = host.world();
+		if (world == null) return this;
+		var dt = world.dimensionType();
 		if (!dt.hasSkyLight()) return this;
 		fixTime = dt.hasFixedTime();
 		active = true;
@@ -73,20 +75,23 @@ public class SolarCell extends MultiBlock<SolarCell> implements ISlowTickable {
 	@Override
 	public boolean tick8() {
 		if (host == null) return active = false;
-		if (power < 0 || (TICK & 0x38) == 0) updatePower();
-		int p = power();
+		Level world = host.world();
+		if (world == null) return active = false;
+		if (power < 0 || (TICK & 0x38) == 0) updatePower(world);
+		int p = power(world);
 		if (p > 0) energy.transferEnergy(p, false);
 		return true;
 	}
 
-	private int power() {
+	private int power(Level world) {
+		if (world == null) return 0;
 		return fixTime ? power : sunPower(power,
-			(int)((host.world().getDayTime() + 6000) % 24000) - 12000
+			(int)((world.getDayTime() + 6000) % 24000) - 12000
 		);
 	}
 
-	private void updatePower() {
-		Level world = host.world();
+	private void updatePower(Level world) {
+		if (world == null) return;
 		long b = host.bounds();
 		b = b >> 4 & 0x0fff_0fff_0fff_0fffL
 		  | b >> 8 & 0x00ff_00ff_00ff_00ffL
@@ -136,8 +141,9 @@ public class SolarCell extends MultiBlock<SolarCell> implements ISlowTickable {
 
 	@Override
 	public Object[] stateInfo() {
+		Level world = host != null ? host.world() : null;
 		return new Object[] {
-			"state.rs_ctr2.solar", Math.max(power(), 0),
+			"state.rs_ctr2.solar", Math.max(power(world), 0),
 			energy.transferEnergy(Integer.MAX_VALUE, true)
 		};
 	}

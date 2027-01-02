@@ -1,0 +1,14 @@
+{
+	"parent": "minecraft:recipes/root",
+	"rewards": { "recipes": [ "rs_ctr2:microblock" ] },
+	"criteria": {
+		"has_stonecutter": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [ { "item": "minecraft:stonecutter" } ] }
+		},
+		"has_iron_nugget": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [ { "item": "minecraft:iron_nugget" } ] }
+		}
+	}
+}

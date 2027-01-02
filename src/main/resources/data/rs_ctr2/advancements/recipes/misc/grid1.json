@@ -1,0 +1,18 @@
+{
+	"parent": "minecraft:recipes/root",
+	"rewards": { "recipes": [ "rs_ctr2:grid1" ] },
+	"criteria": {
+		"has_piston": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [ { "item": "minecraft:piston" } ] }
+		},
+		"has_crafting_table": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [ { "item": "minecraft:crafting_table" } ] }
+		},
+		"has_chest": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": { "items": [ { "item": "minecraft:chest" } ] }
+		}
+	}
+}

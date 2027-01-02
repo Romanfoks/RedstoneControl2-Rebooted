@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		"SIS",
+		"I I",
+		"SIS"
+	],
+	"key": {
+		"S": { "item": "minecraft:stonecutter" },
+		"I": { "item": "minecraft:iron_nugget" }
+	},
+	"result": { "item": "cd4017be_lib:microblock", "count": 8 }
+}

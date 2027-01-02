@@ -102,7 +102,8 @@ implements IFrameOperator, IBlockSupplier, IGate, IProbeInfo, ITEInteract {
 		return blockPos != null && level instanceof ServerLevel ? ImmutablePair.of(blockPos, (ServerLevel)level) : null;
 	}
 
-	public BlockPos getBlockPos() {
+	/** Target block selected by the frame controller (not this tile entity's own position). */
+	public BlockPos getTargetPos() {
 		return blockPos;
 	}
 
